@@ -80,7 +80,8 @@ for (const id of M.DOGS ?? []) {
   console.log(id, cw + "x" + ch, cells.length, "frames, b64", p.b64.length);
 }
 // ---- the ground effects
-// (views: true: one book per direction, _side / _front / _back; the painter gets the view as its 4th argument)
+// (views: true: one book per direction, _side / _front / _back; the painter gets the view as its 4th argument;
+// left: true adds a _left drawing for pictures that are not mirror images, e.g. a bow held in one hand)
 // a pixelfx library effect used as it is drawn (lib: "impacts/hit-spark", options: { palette ... }, fps, t: the
 // seconds kept): rendered on transparency at the library's own pixel scale (72 px fighters), pivot at its origin
 const { loadEffect, renderFrames } = await import("file:///" + ROOT + "tools/lib/fxlib.mjs");
@@ -95,7 +96,7 @@ for (const [fx, F] of Object.entries(M.FX ?? {})) if (F.lib) {
   sheet.push({ id: key, cw, ch, cells });
   console.log("lib", key, F.lib, cells.length, "b64", p.b64.length);
 }
-for (const [fx, F] of Object.entries(M.FX ?? {})) if (!F.lib) for (const view of F.views ? ["side", "front", "back"] : [null]) {
+for (const [fx, F] of Object.entries(M.FX ?? {})) if (!F.lib) for (const view of F.views ? ["side", "front", "back", ...(F.left ? ["left"] : [])] : [null]) {
   const cw = F.cw ?? 96, ch = F.ch ?? 64, ox = F.ox ?? 48, oy = F.oy ?? 44, fr = createFrame(cw, ch), cells = [];
   for (let i = 0; i < F.frames; i++) {
     clearFrame(fr);

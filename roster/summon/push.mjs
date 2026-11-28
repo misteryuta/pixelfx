@@ -61,6 +61,9 @@ const xml = `<roblox version="4">\n` +
 mkdirSync(VER + "/content/models/_shinobi_tmp", { recursive: true });
 writeFileSync(VER + "/content/models/_shinobi_tmp/PixelArena.rbxmx", xml);
 // vfx test: the same two items plus its 2.5D training stage (a LocalScript for StarterPlayerScripts)
-const stage = item("LocalScript", "PixelArenaStage", "", `<ProtectedString name="Source"><![CDATA[${src(R + "summon/studio/PixelArenaStage.client.lua")}]]></ProtectedString>\n`);
+// the test bench's player sprite: the user's turnarounds (Itachi, Madara, Sasuke; palette + run lengths, see _chardata.js)
+const { CHAR_RAW } = await import("file:///" + R + "../src/fx/jutsu/_chardata.js");
+const charsLua = "local CHARS = " + lua(CHAR_RAW);
+const stage = item("LocalScript", "PixelArenaStage", "", `<ProtectedString name="Source"><![CDATA[${src(R + "summon/studio/PixelArenaStage.client.lua").replace("--@@CHARS@@", () => charsLua)}]]></ProtectedString>\n`);
 writeFileSync(VER + "/content/models/_shinobi_tmp/PixelArenaVfx.rbxmx", xml.replace("</roblox>\n", stage + "</roblox>\n"));
 console.log("PixelArena.rbxmx", xml.length, "chars; books", Object.keys(defs.books).length, "dogs", defs.dogs.join(","));

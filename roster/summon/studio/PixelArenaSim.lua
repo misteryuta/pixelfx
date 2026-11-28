@@ -56,6 +56,13 @@ function Sim:resetTargets()
 		self:writeTarget(t)
 	end
 end
+function Sim:labReset()
+	self:resetTargets()
+	for _, t in pairs(self.targets) do t.walkAxis = nil end
+	self:setTargetMode(nil, "reset")
+	for id, k in pairs(self.threats) do k.f:Destroy(); self.threats[id] = nil end
+	self.state:SetAttribute("TimeScale", 1); self.state:SetAttribute("Paused", false)
+end
 function Sim:writeTarget(t)
 	t.f:SetAttribute("X", t.p.X); t.f:SetAttribute("Z", t.p.Y)
 	t.f:SetAttribute("Ally", t.ally == true)
@@ -65,21 +72,21 @@ end
 -- test behaviours: stand, walk (back and forth across the cast lines), dodge (steps aside when the ground bulges
 -- under it), removed (gone mid-cast), throw / throwwalk (throws a kunai at the summoner of the nearest running cast
 -- every THROW.every seconds; throwwalk walks as well)
-function Sim:setTargetMode(name, mode)
+function Sim:setTargetMode(name, mode, axis)
 	for n, t in pairs(self.targets) do
 		if name == nil or n == name then
 			if mode == "remove" then t.alive = false
 			elseif mode == "reset" then t.alive, t.p, t.held, t.hp, t.mode, t.kbLeft, t.dodgeTo = true, t.home, false, t.ally and ALLY_HP or 100, "stand", 0, nil; t.hidden = false; t.status = nil; t.f:SetAttribute("Status", "")
-			else t.mode, t.alive, t.phase, t.throwT, t.thrown = mode, true, 0, 0, false end
+			else t.mode, t.alive, t.phase, t.throwT, t.thrown = mode, true, 0, 0, false; if typeof(axis) == "Vector2" and axis.Magnitude > 0.1 then t.walkAxis = axis.Unit end end
 			self:writeTarget(t)
 		end
 	end
 end
 
 -- test: put a target somewhere (walks into a landing, stands in a sweep)
-function Sim:placeTarget(name, p)
+function Sim:placeTarget(name, p, home)
 	local t = self.targets[name]
-	if t and typeof(p) == "Vector2" then t.p, t.dodgeTo, t.kbLeft = p, nil, 0; self:writeTarget(t) end
+	if t and typeof(p) == "Vector2" then t.p, t.dodgeTo, t.kbLeft = p, nil, 0; if home then t.home, t.phase = p, 0 end; self:writeTarget(t) end
 end
 
 -- the first live target inside the cone in front of p, nearest first
@@ -1518,7 +1525,7 @@ function Sim:stepTargets(dt)
 		if t.alive and not t.held and not (t.kbLeft and t.kbLeft > 0) and tst ~= "stun" then
 			if t.mode == "walk" or t.mode == "throwwalk" then
 				t.phase += dt
-				t.p = t.home + Vector2.new(0, math.sin(t.phase * 0.9) * 11)
+				t.p = t.home + (t.walkAxis or Vector2.new(0, 1)) * (math.sin(t.phase * 0.9) * 11)
 			elseif t.mode == "dodge" then
 				-- reads the bulging ground under it and steps out
 				for _, c in pairs(self.casts) do

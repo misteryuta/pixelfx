@@ -87,6 +87,10 @@ return function(Sim)
 			c.hitName = c.hitName and (c.hitName .. "+" .. t.name) or t.name
 		end
 		c.hitCount = (c.hitCount or 0) + 1
+		-- where the server registered it (the test bench's debug view): the contact point (the projectile, the blast's
+		-- centre, the blade) and the target's own point, the phase and the time
+		c.hseq = (c.hseq or 0) + 1
+		c.hcontact, c.htarget, c.hphase, c.hseqT = from or t.p, t.p, c.phase, c.t
 		self:writeTarget(t)
 	end
 	-- every live dummy (not an ally) for which test(t) is true
@@ -572,6 +576,7 @@ return function(Sim)
 		f:SetAttribute("AX", c.aim.X); f:SetAttribute("AZ", c.aim.Y); f:SetAttribute("ADX", c.adir.X); f:SetAttribute("ADZ", c.adir.Y)
 		f:SetAttribute("HitKind", c.hitKind)
 		if c.hitT then f:SetAttribute("HitT", c.hitT); f:SetAttribute("HitName", c.hitName) end
+		if c.hseq then f:SetAttribute("HSeq", c.hseq); f:SetAttribute("HPX", c.hcontact.X); f:SetAttribute("HPZ", c.hcontact.Y); f:SetAttribute("HTX", c.htarget.X); f:SetAttribute("HTZ", c.htarget.Y); f:SetAttribute("HPh", c.hphase); f:SetAttribute("HST", c.hseqT) end
 		if c.lockT then f:SetAttribute("LockT", c.lockT) end
 		if c.actT then f:SetAttribute("ActT", c.actT) end
 		f:SetAttribute("NP", #c.projs)

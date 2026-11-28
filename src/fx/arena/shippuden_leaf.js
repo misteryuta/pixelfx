@@ -30,7 +30,7 @@ const mv = (variant, slot, id, stages, look, extra = {}) => ({ id, kind: "arena"
   sfx: { rush_go: "whoosh", combo: "bite", impact: "burst", line_go: "whoosh", shot_go: "whoosh", blast_go: "burst", bind_go: "whoosh", hold: "bite", guard_go: "rumble", buff_go: "rumble", zone_go: "rumble", state_go: "cast", blink_go: "whoosh", heal_go: "cast" }, stages, look, ...extra });
 const rush = (o) => ({ mech: "rush", aim: 0.3, tell: 0.3, speed: 52, reach: 2.6, reachMax: 32, impact: 0.4, ...o });
 export const MOVES = [
-  mv(V.sui, 1, "suigetsu-mizudeppou", [{ mech: "shot", aim: 0.3, tell: 0.3, from: 1.6, count: 2, spread: 6, gap: 0.15, speed: 72, radius: 1.5, reach: 34, hit: { dmg: 12, kb: 6 }, impact: 0.3, hitKind: "Suiton: Mizudeppō" }],
+  mv(V.sui, 1, "suigetsu-mizudeppou", [{ mech: "shot", aim: 0.3, tell: 0.3, from: 1.6, count: 2, spread: 2.5, gap: 0.15, speed: 72, radius: 1.5, reach: 34, hit: { dmg: 12, kb: 6 }, impact: 0.3, hitKind: "Suiton: Mizudeppō" }],
     [ hand("sl_finger", ["seal", "aim", "tell"]), floorTell("sl_wlane"), proj("sl_bullet", { lift: 30 }), impact("cm_splash", { lift: 30 }) ], { seal: 0.25, lock: 0.25 }),
   mv(V.sui, 2, "suigetsu-great-cleave", [rush({ speed: 50, reach: 4, stand: 3.2, hits: 1, hit: { dmg: 30, kb: 12 }, hitKind: "Kubikiribōchō" })],
     [ floorTell("sl_lane"), impact("sl_cleave", { lift: 34 }), impact("sl_cut") ], { shake: 1.6 }),

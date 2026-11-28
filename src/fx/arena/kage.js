@@ -26,6 +26,7 @@
 //   afterimages that strike: clones (afterimages); 3 "Fire Style: Great Fireball" (Gōkakyū): shot (a big fireball)
 import { lane, spark, burst, shock, comet, orb, fireball, band, pool, wrap, aura, mark, ring, dome, crescent, crackle, mist, poof, spikes, coneMark, cracks, speed, slash, px, rnd, blendDisc, blendEllipse, H } from "./_fx.js";
 import { L, hand, atCaster, floorTell, aimRing, impact, proj } from "./_look.js";
+import { perfectBooks } from "./_susanoo_perfect.js";
 
 const V = { mad: "shippuden/madara-uchiha-uchiha-clan-leader-flashback", oni: "shippuden/onoki-third-tsuchikage", a: "shippuden/a-fourth-raikage-lightning-mode", mei: "shippuden/mei-terumi-fifth-mizukage",
   dar: "shippuden/darui-kage-summit-bodyguard", dan: "shippuden/danzo-shimura-izanagi-sharingan-arm", shi: "shippuden/shisui-uchiha-body-flicker-flashback" };
@@ -37,8 +38,16 @@ export const MOVES = [
   mv(V.mad, 1, "madara-perfect-susanoo", [
     { mech: "blast", at: "self", aim: 0.5, tell: 0.55, radius: 16, coneHalf: 70, hit: { dmg: 30, kb: 14, kbT: 0.4 }, after: 0.35, hitKind: "Susanoo-Schwert" },
     { mech: "line", skipAim: true, from: 6, len: 26, speed: 46, width: 3, hold: 0.2, fade: 0.4, hit: { dmg: 10, kb: 8 }, hitKind: "Bodenwelle" },
-  ], [ L("kg_susanoo", "caster", ["seal", "aim", "tell", "blast_go", "line_go", "retract"], { views: true, depth: -1 }), L("kg_arc", "caster", ["tell"], { ground: true, rotate: true }), L("kg_sidecut", "blast", ["blast_go"], { views: true, play: "once" }), L("kg_groundwave", "line", ["line_go", "retract"], { ground: true, rotate: true, seg: 3 }) ],
-    { seal: 0.9, lock: 0.9, cooldown: 14, shake: 2.2, dodge: { phase: "tell", back: 26 } }),
+  ], [
+    // the Perfect Susanoo in two layers round his sprite, one book per phase (rise, draw, wind-up, the side cut, held, fading);
+    // the left view is its own drawing (the sheath hangs at its left hip)
+    ...[["rise", ["seal"], "hold"], ["draw", ["aim"], "hold"], ["wind", ["tell"], "hold"], ["cut", ["blast_go"], "hold"], ["hold", ["line_go", "retract"], "loop"], ["fade", ["recover"], "hold"]].flatMap(([b, ph, play]) => [
+      L("kg_ps" + b + "b", "caster", ph, { views: true, play, depth: -0.8 }),
+      L("kg_ps" + b + "f", "caster", ph, { views: true, play, depth: 6 }),
+    ]),
+    L("kg_arc", "caster", ["tell"], { ground: true, rotate: true }), L("kg_groundwave", "line", ["line_go", "retract"], { ground: true, rotate: true, seg: 3 }) ],
+    // dodging sideways out of the sweep is how one escapes it (the server: out of its radius when stepped aside)
+    { seal: 0.9, lock: 0.9, cooldown: 14, shake: 2.2, dodge: { phase: "tell", side: 16 } }),
   mv(V.mad, 2, "madara-gouka-mekkyaku", [{ mech: "line", aim: 0.4, tell: 0.5, from: 2.5, len: 32, speed: 26, width: 7, hold: 0.6, fade: 0.5, dot: 30, hit: { status: "burn", statusT: 3, kb: 6 }, hitKind: "Katon: Gōka Mekkyaku" }],
     [ hand("kg_mouthfire", ["seal", "aim", "tell"], { lift: 50, handF: 0.9 }), floorTell("kg_wlane"), L("kg_wall", "line", ["line_go"], { rotate: true, seg: 3.6, lift: 0 }), L("kg_scorch", "line", ["line_go", "retract"], { ground: true, rotate: true, seg: 3.6 }) ],
     { seal: 0.6, lock: 0.6, cooldown: 12, dodge: { phase: "tell", side: 16 } }),
@@ -86,23 +95,10 @@ export const MOVES = [
 ];
 
 // Madara's Susanoo (blue, armoured, a long sword at its side): seen from the side, the front and the back (loop)
-function susanoo(p, u, view) {
-  const c1 = H(SUS[0]), c2 = H(SUS[1]), c3 = H(SUS[2]);
-  for (let k = 0; k < 20; k++) { const ph = (u + rnd(k)) % 1; blendDisc(p, (rnd(k + 2) - 0.5) * 110, -20 - ph * 190, 4 + 3 * (1 - ph), c2, 0.35 * (1 - ph)); }
-  blendEllipse(p, 0, -100, 44, 80, c2, 0.28); blendEllipse(p, 0, -110, 34, 54, c3, 0.25);
-  blendDisc(p, 0, -180, 20, c2, 0.4); for (const s of [1, -1]) p.line(s * 10, -192, s * 22, -214, c1, 0.7);
-  if (view !== "back") { p.rect(-10, -182, 6, 3, H("#f0e060"), 0.9); p.rect(4, -182, 6, 3, H("#f0e060"), 0.9); }
-  for (let k = 0; k < 4; k++) blendEllipse(p, 0, -140 + k * 14, 36 - k * 3, 5, c1, 0.25);
-  // the sword drawn back at its side, held level for the side cut
-  const sx = view === "side" ? -70 : view === "front" ? -80 : 80;
-  for (let x = 0; x < 90; x++) p.blend(sx + x * (view === "side" ? 1 : 0.9), -110 + x * 0.1, c1, 0.6);
-}
 export const FX = {
-  susanoo: { views: true, cw: 240, ch: 240, ox: 120, oy: 230, frames: 6, fps: 10, loop: true, draw(p, u, i, view) { susanoo(p, u, view); } },
+  ...Object.fromEntries(Object.entries(perfectBooks("back")).map(([k, b]) => ["ps" + k + "b", b])),
+  ...Object.fromEntries(Object.entries(perfectBooks("front")).map(([k, b]) => ["ps" + k + "f", b])),
   arc: { ground: true, cw: Math.ceil(px(16) * 2) + 10, ch: Math.ceil(px(16) * 2) + 10, ox: Math.ceil(px(16)) + 5, oy: Math.ceil(px(16)) + 5, frames: 4, fps: 10, loop: true, draw(p, u) { const R = px(16); for (let t = -1.22; t <= 1.22; t += 0.01) { p.blend(Math.cos(t) * R, Math.sin(t) * R, H("#2a3aa0"), 0.85); if (((t + u) * 6 % 1 + 1) % 1 < 0.5) p.blend(Math.cos(t) * (R - 2), Math.sin(t) * (R - 2), H("#c8d8ff"), 0.85); } for (let r = 10; r < R; r += 8) for (let t = -1.22; t <= 1.22; t += 0.05) p.blend(Math.cos(t) * r, Math.sin(t) * r, H("#6a8ae8"), 0.1); } },
-  // the side cut: a long level sweep across the front (views: in the side view it is a wide horizontal arc; seen
-  // from the front or back it sweeps across the screen)
-  sidecut: { views: true, cw: 300, ch: 150, ox: 150, oy: 120, frames: 7, fps: 18, draw(p, u, i, view) { const a = 1 - u * u, k = Math.min(1, u * 1.8); if (view === "side") { for (let t = -1.2; t <= -1.2 + 2.4 * k; t += 0.01) for (let d = 0; d < 6; d++) p.blend(Math.cos(t) * (120 - d) * 0.9, -60 + Math.sin(t) * (120 - d) * 0.25, H(d < 2 ? "#ffffff" : SUS[1]), a); } else { for (let x = -140; x <= -140 + 280 * k; x++) for (let d = 0; d < 6; d++) p.blend(x, -60 + d + Math.sin(x * 0.01) * 6, H(d < 2 ? "#ffffff" : SUS[1]), a); } } },
   groundwave: { ground: true, cw: 30, ch: 40, ox: 15, oy: 20, frames: 4, fps: 14, loop: true, draw(p, u) { for (let x = -14; x <= 14; x++) { const w = 10 + 3 * Math.sin((x / 14 + u) * 6.28); for (let y = -w; y <= w; y++) p.blend(x, y, H(Math.abs(y) > w - 2 ? "#2a2018" : "#8a7a5a"), 0.6); } } },
   mouthfire: fireball({ r: 8 }),
   wlane: lane({ len: px(32), w: Math.round(px(7)), c: "#ffd080", dark: "#6a2a10" }),

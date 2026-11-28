@@ -5,8 +5,8 @@
 // Itachi (Mangekyō): 1 "Tsukuyomi" (Manga 142): one look into his eye, three days of torture in an instant: state
 //   (stun, hurt, single); 2 "Amaterasu" (Manga 143): black flames where he looks: blast (burn); 3 "Susanoo: Totsuka
 //   Blade" (Manga 392): the sword of the Susanoo arm pierces and seals into the sake jar: line (sealed); his one
-//   Susanoo move; 4 "Yata Mirror Defense" (Manga 392): the mirror alone, held up in front (the Susanoo body is in
-//   slot 3): guard (in front)
+//   Susanoo attack; 4 "Yata Mirror Defense" (Manga 392): the same Susanoo, its left arm holding the mirror up in
+//   front (2026-11-28: the user asked for the manifestation with its own arm, hand, shield and weapon): guard (in front)
 // Obito (Tobi): 1 "Kamui Intangibility" (Manga 400): attacks pass through the part of him that is in the other
 //   dimension: guard (phase); 2 "Kamui Warp" (Manga 400): he is sucked into the vortex of his own eye and comes out
 //   elsewhere: blink (behind, a strike); 3 "Wood Style: Cutting Sprigs" (Sashiki no Jutsu, Manga 600): wooden spikes
@@ -31,6 +31,7 @@
 //   2 "Triple-Bladed Scythe Throw" (Manga 319): shot
 import { lane, spark, burst, shock, comet, orb, fireball, band, needle, pool, wrap, aura, mark, ring, dome, crescent, crackle, mist, poof, spikes, shuriken, coneMark, chain, cracks, dragonHead, px, rnd, blendDisc, blendEllipse, H } from "./_fx.js";
 import { L, hand, atCaster, floorTell, aimRing, impact, proj } from "./_look.js";
+import { itachiBooks, GOURD_FROM, GOURD_LIFT, MIRROR_LIFT } from "./_susanoo_itachi.js";
 
 const V = { pain: "shippuden/pain-six-paths-of-pain", ita: "shippuden/itachi-uchiha-mangekyo-sharingan", obi: "shippuden/obito-uchiha-tobi-orange-mask", kis: "shippuden/kisame-hoshigaki-samehada-fusion",
   kon: "shippuden/konan-paper-person-of-god", dei: "shippuden/deidara-c4-karura", sas: "shippuden/sasori-hundred-puppets", kak: "shippuden/kakuzu-earth-grudge-fear", hid: "shippuden/hidan-jashin-ritual" };
@@ -48,10 +49,12 @@ export const MOVES = [
     [ L("ak_mseye", "caster", ["aim", "tell", "state_go"], { lift: 60 }), L("ak_gaze", "caster", ["tell"], { ground: true, rotate: true }), L("ak_tsuki", "target", ["state_go", "recover"]) ], { hitPop: "TSUKUYOMI", seal: 0.2, lock: 0.3, cooldown: 11, dodge: { phase: "tell", side: 8 } }),
   mv(V.ita, 2, "itachi-amaterasu", [{ mech: "blast", aim: 0.5, tell: 0.35, radius: 2.6, hit: { dmg: 14, status: "burn", statusT: 6 }, after: 1.2, hitKind: "Amaterasu" }],
     [ L("ak_mseye", "caster", ["aim", "tell"], { lift: 60 }), aimRing("ak_focus", ["aim", "tell"]), L("ak_amat", "blast", ["blast_go"]) ], { hitPop: "SCHWARZE FLAMMEN", seal: 0.3, lock: 0.3, cooldown: 10 }),
-  mv(V.ita, 3, "itachi-totsuka", [{ mech: "line", aim: 0.4, tell: 0.4, from: 2.5, len: 22, speed: 70, width: 2, hold: 0.5, fade: 0.4, hit: { dmg: 26, status: "seal", statusT: 10 }, hitKind: "Totsuka no Tsurugi" }],
-    [ L("ak_susarm", "caster", ["seal", "aim", "tell", "line_go", "retract"], { views: true }), floorTell("ak_tlane"), L("ak_totsuka", "line", ["line_go"], { rotate: true, seg: 2.4, lift: 50 }), L("ak_jar", "target", ["retract"], { lift: 60 }) ], { hitPop: "VERSIEGELT", seal: 0.6, lock: 0.6, cooldown: 12, range: 24 }),
+  mv(V.ita, 3, "itachi-totsuka", [{ mech: "line", aim: 0.4, tell: 0.4, from: GOURD_FROM, len: 22, speed: 70, width: 2, hold: 0.5, fade: 0.4, hit: { dmg: 26, status: "seal", statusT: 10 }, hitKind: "Totsuka no Tsurugi" }],
+    // his Susanoo (two layers round his sprite): rising, the gourd held out (the blade leaves its mouth), sealing, fading
+    [ ...[["trise",["seal"],"hold"],["taim",["aim","tell","line_go"],"hold"],["tseal",["retract"],"loop"],["tfade",["recover"],"hold"]].flatMap(([b, ph, play]) => [L("ak_" + b + "b", "caster", ph, { views: true, play, depth: -0.6 }), L("ak_" + b + "f", "caster", ph, { views: true, play, depth: 5 })]), floorTell("ak_tlane"), L("ak_totsuka", "line", ["line_go"], { rotate: true, seg: 2.4, lift: GOURD_LIFT, depth: 5.5 }), L("ak_jar", "target", ["retract"], { lift: 60 }) ], { hitPop: "VERSIEGELT", seal: 0.6, lock: 0.6, cooldown: 12, range: 24 }),
   mv(V.ita, 4, "itachi-yata", [{ mech: "guard", mode: "block", arc: 85, radius: 5, dur: 3, hitKind: "Yata no Kagami" }],
-    [ L("ak_mirror", "caster", ["guard_go"], { views: true }), L("ak_ripple", "block", ["guard_go"], { play: "once", lift: 34 }) ], { seal: 0.3, lock: 0.3, cooldown: 10 }),
+    // the same Susanoo, its left arm holding the mirror up in front; the ripple where an attack meets the mirror
+    [ ...[["yrise",["seal"],"hold"],["yhold",["guard_go"],"loop"],["yfade",["recover"],"hold"]].flatMap(([b, ph, play]) => [L("ak_" + b + "b", "caster", ph, { views: true, play, depth: -0.6 }), L("ak_" + b + "f", "caster", ph, { views: true, play, depth: 5 })]), L("ak_ripple", "block", ["guard_go"], { play: "once", lift: MIRROR_LIFT, depth: 5.5 }) ], { seal: 0.3, lock: 0.3, cooldown: 10 }),
   mv(V.obi, 1, "obito-kamui-phase", [{ mech: "guard", mode: "phase", radius: 3, dur: 3, hitKind: "Kamui" }],
     [ atCaster("ak_swirl", ["guard_go"]), L("ak_passthru", "block", ["guard_go"], { play: "once", lift: 30 }) ], { seal: 0.15, lock: 0.15, cooldown: 9 }),
   mv(V.obi, 2, "obito-kamui-warp", [{ mech: "blink", aim: 0.3, tell: 0.3, to: "behind", behind: 2.6, vanish: 0.4, strike: 3.2, hit: { dmg: 18, kb: 8 }, impact: 0.4, hitKind: "Kamui-Sprung" }],
@@ -127,13 +130,13 @@ export const FX = {
   tsuki: { cw: 80, ch: 110, ox: 40, oy: 100, frames: 6, fps: 8, loop: true, draw(p, u) { blendEllipse(p, 0, -50, 34, 50, H("#a01010"), 0.35); blendDisc(p, 0, -96, 9, H("#000000"), 0.8); for (let k = 0; k < 6; k++) { const y = -10 - k * 14; p.line(-20, y, 20, y + 6 * Math.sin(u * 6.28 + k), H("#000000"), 0.5); } } },
   focus: ring({ R: Math.round(px(2.6)), c: "#a01010", dark: "#1c0808" }),
   amat: { cw: 60, ch: 90, ox: 30, oy: 84, frames: 6, fps: 12, loop: true, draw(p, u) { for (let k = 0; k < 18; k++) { const ph = (u + rnd(k)) % 1, x = (rnd(k + 1) - 0.5) * 30 * (1 - ph * 0.5); blendEllipse(p, x, -ph * 76, 5 * (1 - ph) + 2, 9 * (1 - ph) + 3, H(k % 3 ? "#0c0810" : "#3a1a1a"), 0.95); } } },
-  // Totsuka: the red Susanoo's arm with the gourd and the blade (views), the line, the blade of sake spirit, the jar
-  susarm: { views: true, cw: 110, ch: 110, ox: 55, oy: 100, frames: 6, fps: 10, loop: true, draw(p, u, i, view) { const c = H("#e85a4a"), d = H("#8a1a10"); for (let k = 0; k < 14; k++) { const ph = (u + rnd(k)) % 1; blendDisc(p, (rnd(k + 2) - 0.5) * 60, -10 - ph * 90, 3 + 2 * (1 - ph), c, 0.45 * (1 - ph)); } for (let k = 0; k < 5; k++) blendEllipse(p, 0, -50 + k * 8, 24 - k, 4, c, 0.3); if (view === "side") { for (let x = 0; x < 30; x++) p.blend(10 + x, -50 + x * 0.2, d, 0.8); blendEllipse(p, -14, -44, 7, 10, H("#c8a060"), 0.8); } else blendEllipse(p, view === "front" ? 20 : -20, -44, 7, 10, H("#c8a060"), 0.8); } },
+  // Totsuka: his Susanoo (_susanoo_itachi.js, books trise/taim/tseal/tfade), the line, the blade of sake spirit, the jar
+  ...Object.fromEntries(Object.entries(itachiBooks("back")).map(([k, b]) => [k + "b", b])),
+  ...Object.fromEntries(Object.entries(itachiBooks("front")).map(([k, b]) => [k + "f", b])),
   tlane: lane({ len: px(22), w: 6, c: "#ffb0a0", dark: "#5a1010" }),
   totsuka: band({ len: 18, w: 4, c: ["#fff0e0", "#ff8a70", "#c02a1a"], a: 0.85 }),
   jar: { cw: 40, ch: 50, ox: 20, oy: 40, frames: 4, fps: 8, loop: true, draw(p, u) { blendEllipse(p, 0, -14, 10, 14, H("#c8a060"), 0.9); p.rect(-3, -32, 6, 6, H("#8a6030")); for (let k = 0; k < 5; k++) { const ph = (u + k / 5) % 1; p.blend((rnd(k) - 0.5) * 14, -28 - ph * 10, H("#ff8a70"), 1 - ph); } } },
-  // Yata: the mirror alone (round, with its magatama rim), in front (views), a ripple where an attack ends
-  mirror: { views: true, cw: 90, ch: 100, ox: 45, oy: 94, frames: 4, fps: 8, loop: true, draw(p, u, i, view) { const x0 = view === "side" ? 24 : 0, rx = view === "side" ? 5 : 22; blendEllipse(p, x0, -44, rx + 3, 26, H("#c86a3a"), view === "back" ? 0.5 : 0.85); blendEllipse(p, x0, -44, rx, 22, H("#f0e8c0"), view === "front" ? 0.4 : 0.75); if (view !== "side") for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.28 + u; blendDisc(p, x0 + Math.cos(a) * (rx + 2), -44 + Math.sin(a) * 25, 2, H("#e85a4a"), 0.9); } } },
+  // Yata: the same Susanoo holding the mirror up (books yrise/yhold/yfade); a ripple where an attack meets it
   ripple: { cw: 50, ch: 50, ox: 25, oy: 25, frames: 7, fps: 16, draw(p, u) { p.ring(0, 0, 4 + 16 * u, 1, H("#7ac8f0"), 1 - u); p.ring(0, 0, 2 + 10 * u, 1, H("#ffffff"), 1 - u); } },
   // Kamui (Obito): the swirl round him (loop), a kunai going through (once); the vortex that takes him in
   swirl: { cw: 80, ch: 110, ox: 40, oy: 100, frames: 6, fps: 12, loop: true, draw(p, u) { for (let t = 0; t < 14; t += 0.05) { const r = t * 2.4, a = t * 1.3 - u * 6.28; p.blend(Math.cos(a) * r, -50 + Math.sin(a) * r * 1.4, H(t > 10 ? "#5a4a6a" : "#1c1428"), 0.18); } } },

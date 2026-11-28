@@ -40,7 +40,7 @@ return function(H)
 		return v
 	end
 	-------------------------------------------------------------- debug view (panel DEBUG / ArenaTest "debug")
-	local DBG = { origin = Color3.fromRGB(80, 255, 120), aim = Color3.fromRGB(255, 70, 70), zone = Color3.fromRGB(255, 220, 60), line = Color3.fromRGB(120, 200, 255) }
+	local DBG = { origin = Color3.fromRGB(80, 255, 120), aim = Color3.fromRGB(255, 70, 70), zone = Color3.fromRGB(255, 220, 60), line = Color3.fromRGB(120, 200, 255), hand = Color3.fromRGB(255, 120, 255) }
 	local function dpart(v, i)
 		v.dbg = v.dbg or {}
 		local p = v.dbg[i]
@@ -71,12 +71,37 @@ return function(H)
 		p.CFrame = CFrame.lookAt(H.origin + Vector3.new(mid.X, floorY(mid), mid.Y), H.origin + Vector3.new(mid.X + d.X, floorY(mid), mid.Y + d.Y))
 		p.Color = color
 	end
+	-- a ball at a point above the floor (height in studs) with its post down to the floor
+	local function ball(v, i, m, h, r, color)
+		local p = dpart(v, i)
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * r * 2
+		p.CFrame = CFrame.new(H.origin + Vector3.new(m.X, floorY(m) + h, m.Y))
+		p.Color, p.Transparency = color, 0.2
+		local q = dpart(v, i + 1)
+		q.Shape = Enum.PartType.Block
+		q.Size = Vector3.new(0.12, math.max(0.1, h), 0.12)
+		q.CFrame = CFrame.new(H.origin + Vector3.new(m.X, floorY(m) + h / 2, m.Y))
+		q.Color = color
+	end
+	-- where the move's effect starts on the caster: its first hand / mouth layer (the bake's lift and reach) or the cast
+	-- origin's default (a hand in front at chest height)
+	local function handOf(M)
+		for _, L in ipairs(M.look or {}) do if L.at == "hand" then return L.handF or 1.6, L.lift or 30 end end
+		return 1.6, 30
+	end
+	A.handOf = handOf
 	function A.debug(v, f, M, st, phase, cpos, adir, aim, ending)
 		local n = 0
 		if H.debug and H.debug() and not ending then
 			local function nx() n += 1; return n end
 			local c, a = toMap(cpos.X, cpos.Y), toMap(aim.X, aim.Y)
 			disc(v, nx(), c, 0.6, DBG.origin)
+			-- the hand (or the mouth, the bow): magenta ball at its height
+			local hf, hl = handOf(M)
+			local hm = toMap(cpos.X + adir.X * hf, cpos.Y + adir.Y * hf)
+			local i = nx(); nx()
+			ball(v, i, hm, hl * SPP / math.cos(ctx.pitch), 0.35, DBG.hand)
 			disc(v, nx(), a, 0.5, DBG.aim)
 			local d = (a - c)
 			if d.Magnitude > 0.3 then bandPart(v, nx(), c, d.Unit, d.Magnitude, 0.08, DBG.line) end

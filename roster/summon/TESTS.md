@@ -444,6 +444,289 @@ Korrekturen beim Testen:
 - Ein Dauerwerfer konnte ihren Abgang endlos hinauszögern. Nach Ablauf der Wache gibt es keine neue Teilung mehr.
 - Die Teilstücke waren so groß wie die Heilstücke aus Shippūden und lasen sich nicht als „unzählige kleine“. Jetzt sind es 26 kleinere (`slug_bit`, k 0,11).
 
+<!-- TESTPLATZ:BEGIN -->
+## Testplatz in vfx test: jede vorhandene Fähigkeit über das Menü, vier Richtungen
+
+Beim Play öffnet sich in vfx test sofort der 2,5D-Testplatz (`StarterPlayerScripts.PixelArenaStage`). Er nutzt denselben Client `ReplicatedStorage.PixelArena`, dieselbe Server-Simulation `PixelArenaServer` und dieselben gebackenen Packs wie Pixel BAS. Ein Treffer wird also nach denselben Regeln entschieden.
+
+Bedienung:
+- **Figur:** durchsuchbare Liste nach Ära, Charakter, Form und Move-Namen, mit Bereit-, Offen- und Fehler-Zählung je Figur.
+- **Fähigkeit:** Slot wählen, dann Testrichtung ↑ → ← ↓ oder Blickrichtung, dann **JETZT AUSLÖSEN**. Alternativ WASD und 1–4.
+- **Ziel:** steht, quer laufend oder weicht aus. Abstand mit + und −; beim Wählen einer Fähigkeit wird er passend vorbelegt. Versetzen per Klick. Ein einzelner Angriff auf den Anwender testet Schilde.
+- **Heilung:** verletzter Verbündeter, eigene Lebenspunkte senken.
+- **Zeit:** Pause, 0,25×, 0,5×, 1×, Bild vor und zurück, Aufnahme abspielen, Live.
+- **Test zurücksetzen.**
+- **Debug:** Ursprung, Hand bzw. Bogen, Zielpunkt, echte Trefferzone, Trefferpunkt jedes Ziels, Server-Treffer mit Zeit und Phase, „knapp vorbei“ mit nächstem Abstand.
+
+Zurückspulen und Abspielen laufen aus einer lokalen Aufnahme der Server-Attribute. Der Server löst dabei keinen Schaden, keine Beschwörung und keinen Status erneut aus.
+
+**Katalog gegen Registry:** 195 Slots. 181 davon sind eigene 2,5D-Moves, 13 sind Beschwörungen, 1 ist offen: Kurenai (Shippūden), kein belegter Ersatz wegen der Doppelungsregel. Kein Slot zeigt auf einen fehlenden Move oder ein fehlendes Bild, und kein Registry-Move ist unzugeordnet. Ein Move, dessen Cast auf dem Server oder dessen Ansicht auf dem Client fehlschlägt, bleibt im Menü als FEHLER sichtbar.
+
+**Ablauf je Fähigkeit und Richtung** (über die Knöpfe des Testplatzes, Zeit 4×):
+- **Angriffe und Beschwörungen:** Ziel steht → Treffer; Ziel weicht beim Signal aus → kein Treffer.
+- **Abwehr:** Angriff auf den Anwender → abgewehrt; ohne Angriff → nichts abgewehrt.
+- **Heilung:** ein verletzter Verbündeter bzw. gesenkte eigene LP → geheilt.
+- **Verstärkung:** greift.
+
+**Abnahme (vfx test, 2026-11-28):** 194 von 194 Fähigkeiten bestehen in allen vier Richtungen, 1524 von 1524 Läufen verhalten sich wie erwartet. Zusatzprüfungen: 44 von 44. Dazu gehören je Beschwörung Abbruch, verschwindendes Ziel und erneutes Auslösen, außerdem Yata von vorne und von hinten, der Pfeil nach dem Umdrehen, das Abspielen der Aufnahme und mehrere Casts gleichzeitig.
+
+| Variante | Slot | Fähigkeit | Art | rechts | links | unten | oben |
+|---|---|---|---|---|---|---|---|
+| Orochimaru (Legendary) | 1 | Summoning: Impure World Reincarnation (Edo Tensei) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Orochimaru (Legendary) | 2 | Sword of Kusanagi | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Orochimaru (Legendary) | 3 | Five Elements Seal | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Orochimaru (Legendary) | 4 | Triple Rashōmon | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Legendary Sannin) | 1 | Summoning: Toad Mouth Bind | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Legendary Sannin) | 2 | Rasengan | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Legendary Sannin) | 3 | Fire Style: Toad Oil Flame Bullet | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Legendary Sannin) | 4 | Hair Needle Senbon | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tsunade (Fifth Hokage) | 1 | Creation Rebirth | Selbstheilung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Tsunade (Fifth Hokage) | 2 | Heaven Kick of Pain | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tsunade (Fifth Hokage) | 3 | Nervous System Rupture | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tsunade (Fifth Hokage) | 4 | Summoning: Katsuyu | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Third Hokage) | 1 | Reaper Death Seal | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Third Hokage) | 2 | Monkey King Enma: Adamantine Staff | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Third Hokage) | 3 | Fire Style: Dragon Flame Bomb | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Third Hokage) | 4 | Shuriken Shadow Clone | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hashirama Senju (First Hokage — Konoha Crush) | 1 | Wood Style: Deep Forest Emergence | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hashirama Senju (First Hokage — Konoha Crush) | 2 | Wood Locking Wall | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hashirama Senju (First Hokage — Konoha Crush) | 3 | Bringer-of-Darkness Technique | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hashirama Senju (First Hokage — Konoha Crush) | 4 | Taijutsu Combo | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tobirama Senju (Second Hokage — Konoha Crush) | 1 | Water Style: Water Dragon Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tobirama Senju (Second Hokage — Konoha Crush) | 2 | Water Shockwave | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tobirama Senju (Second Hokage — Konoha Crush) | 3 | Infinite Darkness (Manga/Anime) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tobirama Senju (Second Hokage — Konoha Crush) | 4 | Sword of the Thunder God | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Team 7 Sensei) | 1 | Lightning Blade (Raikiri) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Team 7 Sensei) | 2 | Sharingan Copy: Water Dragon | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Team 7 Sensei) | 3 | Summoning: Ninken Fanged Pursuit | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Team 7 Sensei) | 4 | Hidden Mist Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Might Guy (Jōnin) | 1 | Sixth Gate: Gate of Joy | Verstärkung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Might Guy (Jōnin) | 2 | Dynamic Entry | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Might Guy (Jōnin) | 3 | Strong Fist Hurricane | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Zabuza Momochi (Demon of the Hidden Mist) | 1 | Hidden Mist Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Zabuza Momochi (Demon of the Hidden Mist) | 2 | Water Prison Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Zabuza Momochi (Demon of the Hidden Mist) | 3 | Water Style: Water Dragon Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kimimaro (Cursed Seal Stage 2) | 1 | Dance of the Seedling Fern (Bracken Dance) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kimimaro (Cursed Seal Stage 2) | 2 | Dance of the Clematis: Flower | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kimimaro (Cursed Seal Stage 2) | 3 | Dance of the Larch | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Gaara (Chūnin Exams / Shukaku) | 1 | Sand Coffin & Sand Burial | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Gaara (Chūnin Exams / Shukaku) | 2 | Playing Possum (Mini-Shukaku) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Gaara (Chūnin Exams / Shukaku) | 3 | Sand Shield | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Final Valley) | 1 | One-Tailed Vermilion Rasengan | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Final Valley) | 2 | Uzumaki Barrage | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Final Valley) | 3 | Summoning: Gamabunta | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Final Valley) | 1 | Cursed Seal Stage 2: Onyx Chidori | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Final Valley) | 2 | Lion's Barrage | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Final Valley) | 3 | Fire Style: Phoenix Flower Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kabuto Yakushi (Chūnin Exams) | 1 | Chakra Scalpel | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kabuto Yakushi (Chūnin Exams) | 2 | Temple of Nirvana (Feather Illusion) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Rock Lee (Inner Gates — Chūnin Exams) | 1 | Hidden Lotus (Reverse Lotus) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Rock Lee (Inner Gates — Chūnin Exams) | 2 | Primary Lotus | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Haku (Hunter-nin) | 1 | Secret Technique: Crystal Ice Mirrors | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Haku (Hunter-nin) | 2 | Thousand Flying Water Needles of Death | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Neji Hyūga (Genin) | 1 | Eight Trigrams Sixty-Four Palms | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Neji Hyūga (Genin) | 2 | Eight Trigrams Palms Revolving Heaven | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kurenai Yūhi (Jōnin) | 1 | Demonic Illusion: Tree Binding Death | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kurenai Yūhi (Jōnin) | 2 | Genjutsu Petal Escape | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Temari (Genin) | 1 | Summoning: Quick Beheading Dance | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Temari (Genin) | 2 | Wind Scythe Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shikamaru Nara (Genin) | 1 | Shadow Possession Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kankurō (Genin) | 1 | Black Secret Technique: Machine One Shot (Crow & Black Ant) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shino Aburame (Genin) | 1 | Parasitic Destruction Insect Swarm | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kiba Inuzuka (Genin) | 1 | Fang Over Fang | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hinata Hyūga (Genin) | 1 | Gentle Fist: Tenketsu Strike | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tenten (Genin) | 1 | Rising Twin Dragons | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Iruka Umino (Academy Instructor) | 1 | Shurikenjutsu: Paper Bomb Trap | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Madara Uchiha (Uchiha Clan Leader — Flashback) | 1 | Perfect Susanoo | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Madara Uchiha (Uchiha Clan Leader — Flashback) | 2 | Majestic Destroyer Flame | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Madara Uchiha (Uchiha Clan Leader — Flashback) | 3 | Nine-Tails Summoning | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Madara Uchiha (Uchiha Clan Leader — Flashback) | 4 | Gunbai Reflection | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Pain (Six Paths of Pain) | 1 | Shinra Tensei (Almighty Push) | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Pain (Six Paths of Pain) | 2 | Chibaku Tensei (Planetary Devastation) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Pain (Six Paths of Pain) | 3 | Banshō Ten'in | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Pain (Six Paths of Pain) | 4 | Summoning: Gedo Statue | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Minato Namikaze (Fourth Hokage — Flashback) | 1 | Flying Raijin Level 2 | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Minato Namikaze (Fourth Hokage — Flashback) | 2 | Rasengan | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Minato Namikaze (Fourth Hokage — Flashback) | 3 | Flying Raijin: Guiding Thunder | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Minato Namikaze (Fourth Hokage — Flashback) | 4 | Reaper Death Seal | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Itachi Uchiha (Mangekyō Sharingan) | 1 | Tsukuyomi | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Itachi Uchiha (Mangekyō Sharingan) | 2 | Amaterasu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Itachi Uchiha (Mangekyō Sharingan) | 3 | Susanoo: Totsuka Blade | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Itachi Uchiha (Mangekyō Sharingan) | 4 | Yata Mirror Defense | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Obito Uchiha (Tobi / Orange Mask) | 1 | Kamui Intangibility | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Obito Uchiha (Tobi / Orange Mask) | 2 | Kamui Warp | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Obito Uchiha (Tobi / Orange Mask) | 3 | Wood Style: Cutting Sprigs | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Obito Uchiha (Tobi / Orange Mask) | 4 | Fire Style: Bomb Blast Dance | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Sage Mode) | 1 | Wind Style: Rasenshuriken | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Sage Mode) | 2 | Massive Rasengan Barrage | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Sage Mode) | 3 | Frog Kumite | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Naruto Uzumaki (Sage Mode) | 4 | Sage Art: Two Great Ball Rasengan | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Killer B (Eight-Tails / Full Gyūki) | 1 | Tailed Beast Ball | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Killer B (Eight-Tails / Full Gyūki) | 2 | Lariat | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Killer B (Eight-Tails / Full Gyūki) | 3 | Acrobat (Seven Swords Dance) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Killer B (Eight-Tails / Full Gyūki) | 4 | Ink Clone Sealing | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Mangekyō Sharingan — Kage Summit) | 1 | Susanoo Arrow | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Mangekyō Sharingan — Kage Summit) | 2 | Inferno Style: Flame Control | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Mangekyō Sharingan — Kage Summit) | 3 | Kirin | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasuke Uchiha (Mangekyō Sharingan — Kage Summit) | 4 | Amaterasu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Ōnoki (Third Tsuchikage) | 1 | Particle Style: Atomic Dismantling Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Ōnoki (Third Tsuchikage) | 2 | Light-Weight Rock (Flight) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Ōnoki (Third Tsuchikage) | 3 | Added-Weight Rock | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Ōnoki (Third Tsuchikage) | 4 | Rock Clone | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| A (Fourth Raikage — Lightning Mode) | 1 | Liger Bomb | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| A (Fourth Raikage — Lightning Mode) | 2 | Guillotine Drop | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| A (Fourth Raikage — Lightning Mode) | 3 | Lightning Straight | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| A (Fourth Raikage — Lightning Mode) | 4 | Body Flicker Blitz | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Might Guy (Seventh Gate — Kisame Fight) | 1 | Hirudora (Daytime Tiger) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Might Guy (Seventh Gate — Kisame Fight) | 2 | Morning Peacock | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Might Guy (Seventh Gate — Kisame Fight) | 3 | Dynamic Action | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Might Guy (Seventh Gate — Kisame Fight) | 4 | Leaf Rock-Destroying Rise | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Sage Mode) | 1 | Sage Art: Bath of Boiling Oil | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Sage Mode) | 2 | Massive Rasengan | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Sage Mode) | 3 | Frog Song Genjutsu | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jiraiya (Sage Mode) | 4 | Barrier: Toad Gourd Prison | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Prime — Flashback) | 1 | Monkey King Enma: Adamantine Prison Wall | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Prime — Flashback) | 2 | Five-Element Combo Blast | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hiruzen Sarutobi (Prime — Flashback) | 3 | Earth Release: Earth-Style Wall | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kisame Hoshigaki (Samehada Fusion) | 1 | Water Prison Shark Dance | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kisame Hoshigaki (Samehada Fusion) | 2 | Super Shark Bomb | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kisame Hoshigaki (Samehada Fusion) | 3 | Five Feeding Sharks | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tsunade (Fifth Hokage) | 1 | Katsuyu: Immense Network Healing | Verstärkung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Tsunade (Fifth Hokage) | 2 | Strength of a Hundred Technique | Verstärkung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Tsunade (Fifth Hokage) | 3 | Katsuyu Acid Slime | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Orochimaru (Eight-Headed Serpent) | 1 | Eight Branches Technique | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Orochimaru (Eight-Headed Serpent) | 2 | Kusanagi Sword: Longsword of the Sky | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Orochimaru (Eight-Headed Serpent) | 3 | Many Hidden Shadow Snake Hands | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Gaara (Fifth Kazekage) | 1 | Sand Tsunami | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Gaara (Fifth Kazekage) | 2 | Grand Sand Mausoleum Seal | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Gaara (Fifth Kazekage) | 3 | Absolute Sand Shield | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shisui Uchiha (Body Flicker — Flashback) | 1 | Kotoamatsukami | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shisui Uchiha (Body Flicker — Flashback) | 2 | Body Flicker Afterimage Clones | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shisui Uchiha (Body Flicker — Flashback) | 3 | Fire Style: Great Fireball | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Mangekyō Sharingan) | 1 | Kamui Snipe | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Mangekyō Sharingan) | 2 | Lightning Release: Shadow Clone | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakashi Hatake (Mangekyō Sharingan) | 3 | Lightning Beast Tracking Fang | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Mei Terumī (Fifth Mizukage) | 1 | Boil Release: Skilled Mist | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Mei Terumī (Fifth Mizukage) | 2 | Lava Release: Melting Apparition | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Mei Terumī (Fifth Mizukage) | 3 | Water Dragon Pillar | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Konan (Paper Person of God) | 1 | Sacred Paper Emissary (600 Billion Bombs) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Konan (Paper Person of God) | 2 | Shikigami Dance | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Konan (Paper Person of God) | 3 | Paper Chakram | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Deidara (C4 Karura) | 1 | C4 Karura (Microscopic Bombs) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Deidara (C4 Karura) | 2 | C3 Eighteen | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Deidara (C4 Karura) | 3 | C2 Dragon | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasori (Hundred Puppets) | 1 | Red Secret Technique: Performance of a Hundred Puppets | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasori (Hundred Puppets) | 2 | Third Kazekage: Iron Sand World Method | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sasori (Hundred Puppets) | 3 | Flamethrower Jet | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakuzu (Earth Grudge Fear) | 1 | Earth Style: Earth Spear | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakuzu (Earth Grudge Fear) | 2 | Fire/Wind Combo: Searing Migraine | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kakuzu (Earth Grudge Fear) | 3 | Lightning Style: False Darkness | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Fū (Seven-Tails / Chōmei) | 1 | Secret Technique: Scale Powder | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Fū (Seven-Tails / Chōmei) | 2 | Bug Bite | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Fū (Seven-Tails / Chōmei) | 3 | Full Chōmei Transformation | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Danzō Shimura (Izanagi / Sharingan Arm) | 1 | Izanagi Reality Rewrite | Selbstheilung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Danzō Shimura (Izanagi / Sharingan Arm) | 2 | Wind Style: Vacuum Great Sphere | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Danzō Shimura (Izanagi / Sharingan Arm) | 3 | Summoning: Baku | Beschwörung | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Darui (Kage Summit Bodyguard) | 1 | Storm Release: Laser Circus | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Darui (Kage Summit Bodyguard) | 2 | Water Style: Water Wall | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Yugito Nii (Two-Tails / Matatabi) | 1 | Mouse Hairball (Blue Fire) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Yugito Nii (Two-Tails / Matatabi) | 2 | Full Matatabi Transformation | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Rōshi (Four-Tails / Son Gokū) | 1 | Lava Release Chakra Mode | Verstärkung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Rōshi (Four-Tails / Son Gokū) | 2 | Scorching Stream Rock | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Han (Five-Tails / Kokuō) | 1 | Boil Release: Unrivaled Strength | Verstärkung | ✓ / – | ✓ / – | ✓ / – | ✓ / – |
+| Han (Five-Tails / Kokuō) | 2 | Erupting Propulsion Fist | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Utakata (Six-Tails / Saiken) | 1 | Soap Bubble Explosion | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Utakata (Six-Tails / Saiken) | 2 | Corrosive Alkali Mist | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Rock Lee (Sixth Gate) | 1 | Morning Peacock | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Rock Lee (Sixth Gate) | 2 | Leaf Strong Whirlwind | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hidan (Jashin Ritual) | 1 | Curse Technique: Death Controlling Possessed Blood | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hidan (Jashin Ritual) | 2 | Triple-Bladed Scythe Throw | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Suigetsu Hōzuki (Hydrification) | 1 | Hydrification Water Gun | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Suigetsu Hōzuki (Hydrification) | 2 | Executioner's Blade: Great Cleave | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jūgo (Sage Transformation) | 1 | Multiple Lotus Chakra Cannon | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Jūgo (Sage Transformation) | 2 | Full Curse Mark Piston Punch | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sai (Root / Super Beast Imitating Drawing) | 1 | Ninja Art: Super Beast Imitating Drawing (Lions) | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sai (Root / Super Beast Imitating Drawing) | 2 | Sealing Technique: Tiger Vision Staring Bullet | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Yamato (Wood Style) | 1 | Wood Style: Four-Pillar Prison | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Yamato (Wood Style) | 2 | Wood Locking Wall | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Neji Hyūga (Jōnin) | 1 | Eight Trigrams Vacuum Palm | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Asuma Sarutobi (Jōnin) | 1 | Fire Style: Burning Ash | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shikamaru Nara (Jōnin) | 1 | Shadow Stitching Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Temari (Wind Scythe / Jōnin) | 1 | Wind Style: Great Cast Net | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kankurō (Kage Summit / Jōnin) | 1 | Red Secret Technique: Machinery Triangles | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Chōji Akimichi (Chūnin — Pre-War) | 1 | Spiky Human Boulder | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shizune (Medical Jōnin) | 1 | Ninja Art: Poison Fog | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Hinata Hyūga (Twin Lion Fists) | 1 | Gentle Step Twin Lion Fists | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Shino Aburame (Destruction Insects) | 1 | Secret Technique: Insect Sphere | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kabuto Yakushi (Snake Cloak) | 1 | Chakra Draining Seal | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Anko Mitarashi (Special Jōnin) | 1 | Hidden Shadow Snake Hands | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Sakura Haruno (Chūnin) | 1 | Cherry Blossom Impact | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Kiba & Akamaru (Chūnin) | 1 | Two-Headed Wolf: Fang Passing Fang | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Konohamaru Sarutobi (Rasengan) | 1 | Rasengan | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Tenten (Scroll Summoning — Chūnin) | 1 | Manipulated Tools: Heavenly Chain of Destruction | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Ino Yamanaka (Chūnin) | 1 | Mind Transfer Jutsu | Angriff | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+| Iruka Umino (Chūnin Instructor) | 1 | String Light Formation (Barrier Seal) | Abwehr | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ |
+
+Zusatzprüfungen:
+- tsunade-katsuyu-division: Abbruch ✓ (in guard, nichts uebrig)
+- tsunade-katsuyu-division: Ziel verschwindet ✓ (endet sauber)
+- tsunade-katsuyu-division: erneut ausloesen ✓ (zweiter Cast laeuft)
+- hiruzen-enma-staff: Abbruch ✓ (in henge, nichts uebrig)
+- hiruzen-enma-staff: Ziel verschwindet ✓ (endet sauber (miss))
+- hiruzen-enma-staff: erneut ausloesen ✓ (hit, dann miss (Ziel vom ersten Treffer weggestossen))
+- kakashi-ninken-tsuiga: Abbruch ✓ (in warn, nichts uebrig)
+- kakashi-ninken-tsuiga: Ziel verschwindet ✓ (endet sauber (miss))
+- kakashi-ninken-tsuiga: erneut ausloesen ✓ (hit, dann hit)
+- naruto-gamabunta-dosuzan: Abbruch ✓ (in crouch, nichts uebrig)
+- naruto-gamabunta-dosuzan: Ziel verschwindet ✓ (endet sauber (miss))
+- naruto-gamabunta-dosuzan: erneut ausloesen ✓ (hit, dann hit)
+- temari-kamatari-dance: Abbruch ✓ (in windup, nichts uebrig)
+- temari-kamatari-dance: Ziel verschwindet ✓ (endet sauber (miss))
+- temari-kamatari-dance: erneut ausloesen ✓ (hit, dann hit)
+- madara-kurama-bijuudama: Abbruch ✓ (in charge, nichts uebrig)
+- madara-kurama-bijuudama: Ziel verschwindet ✓ (endet sauber (miss))
+- madara-kurama-bijuudama: erneut ausloesen ✓ (hit, dann hit)
+- pain-gedo-dragon: Abbruch ✓ (in track, nichts uebrig)
+- pain-gedo-dragon: Ziel verschwindet ✓ (endet sauber (miss))
+- pain-gedo-dragon: erneut ausloesen ✓ (hit, dann hit)
+- jiraiya-frog-song: Abbruch ✓ (in prep, nichts uebrig)
+- jiraiya-frog-song: Ziel verschwindet ✓ (endet sauber (miss))
+- jiraiya-frog-song: erneut ausloesen ✓ (hit, dann hit)
+- jiraiya-gourd-prison: Abbruch ✓ (in open, nichts uebrig)
+- jiraiya-gourd-prison: Ziel verschwindet ✓ (endet sauber (miss))
+- jiraiya-gourd-prison: erneut ausloesen ✓ (hit, dann hit)
+- hiruzen-enma-prison: Abbruch ✓ (in henge, nichts uebrig)
+- hiruzen-enma-prison: Ziel verschwindet ✓ (endet sauber (miss))
+- hiruzen-enma-prison: erneut ausloesen ✓ (hit, dann hit)
+- tsunade-katsuyu-network: Abbruch ✓ (in divide, nichts uebrig)
+- tsunade-katsuyu-network: Ziel verschwindet ✓ (endet sauber (heilt weiter))
+- tsunade-katsuyu-network: erneut ausloesen ✓ (hit, dann hit)
+- tsunade-katsuyu-acid: Abbruch ✓ (in rear, nichts uebrig)
+- tsunade-katsuyu-acid: Ziel verschwindet ✓ (endet sauber (miss))
+- tsunade-katsuyu-acid: erneut ausloesen ✓ (hit, dann hit)
+- danzo-baku-suction: Abbruch ✓ (in brace, nichts uebrig)
+- danzo-baku-suction: Ziel verschwindet ✓ (endet sauber (miss))
+- danzo-baku-suction: erneut ausloesen ✓ (hit, dann hit)
+- itachi-yata: Angriff von vorne, dann von hinten (Echtzeit) ✓ (vorne abgewehrt (LP 100), hinten getroffen (LP 100 -> 90))
+- sasuke-susanoo-arrow: Pfeil nach dem Umdrehen (0,25x, Taste A waehrend des Flugs) ✓ (Start an der Bogenhand (3,5 vor ihm), er dreht nach links, der Pfeil fliegt mit DX 1 weiter und trifft)
+- sasuke-susanoo-arrow: Ziel quer laufend, links ✓ (verfehlt: Pfeil 2,0 neben dem Trefferpunkt (Radius 1,8), Marker KNAPP VORBEI)
+- sasuke-susanoo-arrow: Aufnahme abspielen, Bild zurueck/vor ✓ (kein Server-Schaden waehrend der Aufnahme (LP gleich))
+- mehrere Casts: zwei gleichzeitig ✓ (2 Casts (eigener + zweiter Anwender), beide entschieden, nichts uebrig)
+
+Im ersten Durchlauf behoben (danach in allen vier Richtungen erneut geprüft):
+- Tsunade, Sōzō Saisei: kein Erfolg, weil die eigenen LP voll waren; der Testplatz hat dafür SELBST VERLETZT bekommen
+- Tsunade, Katsuyu-Teilung: nichts geschah, denn es ist eine Abwehr-Beschwörung; jetzt mit Angriff auf die Anwenderin geprüft
+- Tobirama Suishōha, Kimimaro Karamatsu, Gai Dynamic Action: verfehlt, weil das Ziel außerhalb des kleinen Radius stand; der Testplatz setzt jetzt je Fähigkeit einen passenden Abstand
+- Zabuza, Kirigakure: das ausweichende Ziel galt als getroffen, weil der Nebel aus der Nähe blendet; der Abstand richtet sich jetzt nach der zuschlagenden Stufe
+- Suigetsu, Mizudeppō: verfehlt in allen vier Richtungen. FEHLER IM MOVE: die zwei Strahlen spreizten 6° und flogen bei 30 Studs links und rechts am Ziel vorbei; jetzt 2,5°
+- Tsunade, Katsuyu-Netz: das ausweichende Ziel galt als getroffen, weil das Heilnetz immer greift; jetzt als Verstärkung geprüft
+
+**Bildprüfung:** vfx test erlaubt weiterhin kein EditableImage (Game Settings > Security). Dort laufen deshalb Logik und Debug-Ansicht, aber keine Pixelbilder. Die Bilder sind an den gebackenen Blättern geprüft: `records/summon/<figur>_sheet.png` sowie die Susanoo-Vorschauen `records/summon/susanoo_bow_preview.png`, `susanoo_perfect_preview.png` und `susanoo_itachi_preview.png` (hintere Ebene, Spiel-Sprite und vordere Ebene in vier Ansichten).
+
+Offene Fälle (Figur | Fähigkeit | Richtung | Fall: beobachtet):
+- keine
+<!-- TESTPLATZ:END -->
+
 <!-- ARENA:BEGIN -->
 ## Eigene Fähigkeiten aller Varianten in vier Richtungen (automatischer Server-Playtest)
 

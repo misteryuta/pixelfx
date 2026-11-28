@@ -88,14 +88,26 @@ function A.dummyImage(thrower, ally)
 			end
 		end
 	end end
-	img:WritePixelsBuffer(Vector2.zero, Vector2.new(W, H), out)
+	pcall(function() img:WritePixelsBuffer(Vector2.zero, Vector2.new(W, H), out) end)
 	return img, W, H
+end
+-- can this place write pixels? (vfx test needs Game Settings > Security > EditableImage; a failed create only fails on use)
+function A.imagesOk()
+	if A._imgOk == nil then
+		A._imgOk = pcall(function()
+			local ei = AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) })
+			ei:WritePixelsBuffer(Vector2.zero, Vector2.new(2, 2), buffer.create(16))
+			ei:Destroy()
+		end)
+	end
+	return A._imgOk
 end
 
 function A.mount(ctx)
 	local O, folder, START = ctx.origin, ctx.folder, ctx.start
 	local COS = math.cos(ctx.pitch)
 	local state = RS:WaitForChild("PixelArenaState", 10)
+	local src = state -- what the view draws: the live state or a replay folder (A.setSource)
 	local remote = RS:WaitForChild("PixelArenaRemote", 10)
 	assert(state and remote, "PixelArenaServer is not running")
 	local conns, alive = {}, true
@@ -151,7 +163,9 @@ function A.mount(ctx)
 	end
 	-- frame k of a pack into the card; face -1 mirrors; flipY turns it upside down (the seal toward the back);
 	-- m: the floor point in map coords; lift in px; depth nudges the card toward the camera (+) for sorting
+	local noImg = not A.imagesOk()
 	local function show(card, pack, k, m, face, lift, flipY, depth)
+		if noImg then card.bb.Enabled = false; return end
 		local meta = pack.meta
 		if card.pack ~= pack then
 			if card.ei then card.ei:Destroy() end
@@ -195,6 +209,7 @@ function A.mount(ctx)
 		return { anchor = part, sg = sg, img = img, floor = true }
 	end
 	local function paint(card, pack, k)
+		if noImg then return end
 		local meta = pack.meta
 		if card.pack ~= pack then
 			if card.ei then card.ei:Destroy() end
@@ -216,6 +231,7 @@ function A.mount(ctx)
 	-- along the part's +X. So the part's X is his right, its -Z his forward; the image is flipped when 'right' is the
 	-- mirrored side.
 	local function showFloor(card, pack, k, m, heading, mirror, alpha)
+		if noImg then card.sg.Enabled = false; return end
 		paint(card, pack, k)
 		local meta = pack.meta
 		local fw = Vector3.new(math.cos(heading), 0, math.sin(heading))
@@ -275,7 +291,7 @@ function A.mount(ctx)
 		end
 		t.bar.Size = UDim2.fromScale(math.clamp((f:GetAttribute("Hp") or 100) / 100, 0, 1), 1)
 		local stt = f:GetAttribute("Status") or ""
-		local active = stt ~= "" and (f:GetAttribute("StatusEnd") or 0) > (state:GetAttribute("SimT") or 0)
+		local active = stt ~= "" and (f:GetAttribute("StatusEnd") or 0) > (src:GetAttribute("SimT") or 0)
 		t.status = active and stt or nil
 		if active and t.lastStatusEnd ~= f:GetAttribute("StatusEnd") then
 			t.lastStatusEnd = f:GetAttribute("StatusEnd")
@@ -301,10 +317,12 @@ function A.mount(ctx)
 
 	---------------------------------------------------------------- casts
 	local views = {} -- cast folder -> view
+	local failed = setmetatable({}, { __mode = "k" })
 	local logLines = {}
 	local panel -- set below
 	local function addLog(line)
 		table.insert(logLines, 1, line)
+		if A.onLog then A.onLog(line) end
 		while #logLines > 7 do table.remove(logLines) end
 		if panel then panel.log.Text = table.concat(logLines, "\n") end
 		print("[PixelArena] " .. line)
@@ -1108,7 +1126,7 @@ function A.mount(ctx)
 		local st = tf:GetAttribute("State") or "fly"
 		local m = toMap(tf:GetAttribute("X") or 0, tf:GetAttribute("Z") or 0)
 		local d = Vector2.new(tf:GetAttribute("DX") or 1, tf:GetAttribute("DZ") or 0)
-		local T = state:GetAttribute("SimT") or 0
+		local T = src:GetAttribute("SimT") or 0
 		local rot = math.deg(math.atan2(d.Y * math.sin(ctx.pitch), d.X))
 		local kp = loadPack("ky_kunai")
 		if k.st ~= st then
@@ -1632,7 +1650,9 @@ function A.mount(ctx)
 				v.locked = true
 				ctx.lock(true)
 			end
+			if A.onCast then A.onCast(f, a) end
 		elseif op == "refused" then
+			if A.onRefused then A.onRefused(tostring(a), b) end
 			ctx.say("Nicht möglich: " .. tostring(a))
 			task.delay(1.4, function() if alive then ctx.say(nil) end end)
 		end
@@ -1706,7 +1726,28 @@ function A.mount(ctx)
 	-- the debug view: origin, aim point, its line on the floor, the active hit zones
 	button("debug", "DEBUG", 464, 168, 50, function() A.debugOn = not A.debugOn; buttons.debug.BackgroundColor3 = A.debugOn and Color3.fromRGB(120, 70, 40) or Color3.fromRGB(46, 52, 96) end)
 	gui.Parent = player:WaitForChild("PlayerGui")
+	-- the test bench (vfx test) draws its own menu and drives the same functions through A.api
+	if ctx.lab then gui.Enabled = false end
 	refresh()
+	A.api = {
+		Roster = Roster, Defs = Defs, START = START, state = state, remote = remote, targets = targets, pop = pop,
+		variant = function() return variant() end,
+		setVariant = function(id) for i, v in ipairs(Roster.list) do if v.id == id then variantIdx = i end end; refresh(); return variant() end,
+		dir = function() return dirMode end,
+		setDir = function(k) dirMode = k; refresh() end,
+		dirVec = function() return dirVec() end,
+		cast = function(slot, pos, dir) castSlot(slot, pos, dir) end,
+		last = function() return last end,
+		server = function(...) remote:FireServer(...) end,
+		-- the view draws from this folder (Casts, Targets, Threats, attribute SimT); nil = live again
+		setSource = function(f) src = f or state end,
+		source = function() return src end,
+		views = function() local n = 0; for _ in pairs(views) do n += 1 end; return n end,
+		log = function() return logLines end,
+		setDebug = function(on) A.debugOn = on == true end,
+		imagesOk = function() return not noImg end,
+		packOk = function(name) return PACKS:FindFirstChild(name) ~= nil end,
+	}
 	-- the caster's health in the title stays current
 	task.spawn(function() while alive and gui.Parent do refresh(); task.wait(0.3) end end)
 	-- the test hook (Studio): same calls as the buttons, for scripted playtests
@@ -1744,7 +1785,7 @@ function A.mount(ctx)
 
 	table.insert(conns, RunService.RenderStepped:Connect(function(dt)
 		if not alive then return end
-		for _, f in ipairs(state.Targets:GetChildren()) do syncTarget(f) end
+		for _, f in ipairs(src.Targets:GetChildren()) do syncTarget(f) end
 		for _, t in pairs(targets) do
 			local tints = { stun = Color3.fromRGB(200, 200, 255), seal = Color3.fromRGB(220, 200, 150), blind = Color3.fromRGB(150, 150, 170), confuse = Color3.fromRGB(230, 170, 230), slow = Color3.fromRGB(170, 210, 255), burn = Color3.fromRGB(255, 150, 110) }
 			if t.held then t.card.img.ImageColor3 = Color3.fromRGB(255, 214, 160) elseif t.status and tints[t.status] then t.card.img.ImageColor3 = tints[t.status] elseif t.shake <= 0 then t.card.img.ImageColor3 = Color3.new(1, 1, 1) end
@@ -1754,8 +1795,9 @@ function A.mount(ctx)
 				if t.shake <= 0 then t.card.img.Rotation = 0 end
 			elseif t.held then t.card.img.Rotation = math.sin(os.clock() * 30) * 1.5 end
 		end
-		for _, f in ipairs(state.Casts:GetChildren()) do
+		for _, f in ipairs(src.Casts:GetChildren()) do
 			local kind = f:GetAttribute("Kind")
+			local okStep, err = pcall(function()
 			if kind == "leap" then stepToad(views[f] or newToad(f))
 			elseif kind == "network" or kind == "spit" then stepSlug(views[f] or newSlug(f))
 			elseif kind == "staff" then stepStaff(views[f] or newStaff(f))
@@ -1768,12 +1810,15 @@ function A.mount(ctx)
 			elseif kind == "guard" then stepGuard(views[f] or newGuard(f))
 			elseif kind == "arena" then MV.step(views[f] or newArena(f))
 			else stepView(views[f] or newView(f)) end
+			end)
+			-- a view that fails is reported once per cast (the test bench marks the move as broken)
+			if not okStep and not failed[f] then failed[f] = true; warn("PixelArena view " .. tostring(f:GetAttribute("Move")) .. ": " .. tostring(err)); if A.onError then A.onError(f:GetAttribute("Move"), tostring(err)) end end
 		end
-		local threats = state:FindFirstChild("Threats")
+		local threats = src:FindFirstChild("Threats")
 		if threats then for _, tf in ipairs(threats:GetChildren()) do stepThreat(tf) end end
-		for tf, k in pairs(threatViews) do if not tf.Parent then kill(k.card); threatViews[tf] = nil end end
+		for tf, k in pairs(threatViews) do if not tf.Parent or not tf:IsDescendantOf(src) then kill(k.card); threatViews[tf] = nil end end
 		for f, v in pairs(views) do
-			if not f.Parent then
+			if not f.Parent or not f:IsDescendantOf(src) then
 				if v.locked then ctx.lock(false) end
 				if v.kind == "leap" then killToad(v) elseif v.kind == "network" or v.kind == "spit" then killSlug(v) elseif v.kind == "staff" then killStaff(v) elseif v.kind == "dash" then killDash(v) elseif v.kind == "suck" then killSuck(v) elseif v.kind == "tongue" then killTongue(v) elseif v.kind == "song" then killSong(v) elseif v.kind == "beast" then killBeast(v) elseif v.kind == "dragon" then killDragon(v) elseif v.kind == "guard" then killGuard(v) elseif v.kind == "arena" then MV.kill(v) else killView(v) end
 				views[f] = nil

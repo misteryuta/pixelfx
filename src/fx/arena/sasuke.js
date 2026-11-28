@@ -18,6 +18,7 @@
 //     the target, it burns)
 import { crackle, lane, speed, burst, shock, comet, fireball, aura, ring, pool, mark, spark, px, rnd, blendDisc, blendEllipse, H } from "./_fx.js";
 import { L, hand, atCaster, floorTell, aimRing, impact, proj } from "./_look.js";
+import { susanooBooks, arrowBook, nockBook, BOW_FROM, BOW_LIFT } from "./_susanoo_bow.js";
 
 const FV = "classic/sasuke-uchiha-final-valley", KS = "shippuden/sasuke-uchiha-mangekyo-sharingan-kage-summit";
 const DK = ["#c8b8ff", "#5a3aa0", "#14101c"], PU = ["#f0e0ff", "#a070e0", "#4a2a8a"], BF = ["#3a2a4a", "#14101c", "#000000"];
@@ -58,13 +59,19 @@ export const MOVES = [
     ] },
   { id: "sasuke-susanoo-arrow", kind: "arena", variant: KS, slot: 1,
     seal: 0.6, recover: 0.5, range: 42, cone: 40, cooldown: 9, lock: 0.6, shake: 1.8,
-    stages: [{ mech: "shot", aim: 0.45, tell: 0.4, from: 2.5, speed: 75, radius: 1.8, reach: 42, burst: 3.5, hit: { dmg: 30, kb: 16, kbT: 0.35 }, impact: 0.5, hitKind: "Susanoo-Pfeil" }],
+    stages: [{ mech: "shot", aim: 0.45, tell: 0.4, from: BOW_FROM, speed: 75, radius: 1.8, reach: 42, burst: 3.5, hit: { dmg: 30, kb: 16, kbT: 0.35 }, impact: 0.5, hitKind: "Susanoo-Pfeil" }],
     dodge: { phase: "tell", side: 7 },
     sfx: { seal: "cast", tell: "rumble", shot_go: "whoosh", impact: "burst" },
+    // Susanoo in two layers round his sprite (back: behind him, front: in front), one book per phase; the left view
+    // is its own drawing (the bow is in Susanoo's left hand). The grip glint = the bow hand's anchor = the arrow's start.
     look: [
-      L("sa_ribs", "caster", ["seal", "aim", "tell", "shot_go", "impact"], { views: true }),
+      ...[["sm", ["seal"], "hold"], ["sd", ["aim"], "hold"], ["sf", ["tell"], "loop"], ["sr", ["shot_go", "impact"], "hold"], ["sx", ["recover"], "hold"]].flatMap(([b, ph, play]) => [
+        L("sa_" + b + "b", "caster", ph, { views: true, play, depth: -0.6 }),
+        L("sa_" + b + "f", "caster", ph, { views: true, play, depth: 5 }),
+      ]),
+      hand("sa_nock", ["tell"], { handF: BOW_FROM, lift: BOW_LIFT, depth: 5.5 }),
       floorTell("sa_alane"),
-      proj("sa_arrow", { lift: 46 }),
+      proj("sa_arrow", { lift: BOW_LIFT, depth: 5.5 }),
       impact("sa_purpleburst", { lift: 20 }),
     ] },
   { id: "sasuke-flame-control", kind: "arena", variant: KS, slot: 2,
@@ -106,15 +113,6 @@ export const MOVES = [
     ] },
 ];
 
-// Susanoo's ribcage and arm drawing the bow round him (purple), seen from the side, front and back (loop)
-function ribs(p, u, view) {
-  const c1 = H(PU[0]), c2 = H(PU[1]), c3 = H(PU[2]);
-  for (let k = 0; k < 5; k++) { const y = -50 + k * 8; blendEllipse(p, 0, y, 26 - k, 4, c2, 0.35); }
-  for (let y = -84; y <= -10; y++) { p.blend(view === "side" ? -6 : 0, y, c3, 0.7); }
-  for (let k = 0; k < 14; k++) { const ph = (u + rnd(k)) % 1; blendDisc(p, (rnd(k + 2) - 0.5) * 64, -10 - ph * 90, 3 + 2 * (1 - ph), c2, 0.5 * (1 - ph)); }
-  if (view === "side") { for (let t = -1.1; t <= 1.1; t += 0.02) p.blend(28 + Math.cos(t) * 10, -46 + Math.sin(t) * 34, c1, 0.95); p.line(28, -80, 14, -46, c1, 0.7); p.line(28, -12, 14, -46, c1, 0.7); }
-  else { for (let t = 0; t < 6.28; t += 0.03) p.blend(Math.cos(t) * 30, -46 + Math.sin(t) * 6, c1, view === "front" ? 0.9 : 0.5); }
-}
 export const FX = {
   // Onyx Chidori: the spreading black marks (a dark aura), the black lightning in hand, the line, the trail, the hit
   curse: aura({ c: ["#8a7aa0", "#3a2a4a", "#14101c"], h: 74, w: 22, a: 0.45 }),
@@ -132,9 +130,11 @@ export const FX = {
   flower: comet({ len: 26, r: 6, c: ["#fff6c0", "#ffb030", "#e0401a"] }),
   pop: burst({ R: 14, c: ["#fff6c0", "#ffb030", "#e0401a"], smoke: "#5a4a44", frames: 7 }),
   // Susanoo Arrow: the ribcage and bow round him (views), the line, the arrow, the purple burst
-  ribs: { views: true, cw: 110, ch: 110, ox: 55, oy: 100, frames: 6, fps: 10, loop: true, draw(p, u, i, view) { ribs(p, u, view); } },
+  ...Object.fromEntries(Object.entries(susanooBooks("back")).map(([k, b]) => [k + "b", b])),
+  ...Object.fromEntries(Object.entries(susanooBooks("front")).map(([k, b]) => [k + "f", b])),
+  nock: nockBook,
   alane: lane({ len: px(42), w: 8, c: PU[0], dark: PU[2] }),
-  arrow: comet({ len: 60, r: 5, c: PU, tail: 0.9, kind: "fire" }),
+  arrow: arrowBook,
   purpleburst: burst({ R: 36, c: PU, smoke: "#4a3a5a", rays: 10 }),
   // Flame Control: the black flames as a shield round him, then reshaped (views) into spears; where a spear hits, the
   // black flames keep burning
