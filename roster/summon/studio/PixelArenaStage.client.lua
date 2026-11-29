@@ -66,6 +66,27 @@ local C = {
 local ARROWS = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 
 local stage = nil
+-- With StreamingEnabled (vfx test) the client draws BillboardGuis only near the player's own character, so the
+-- character is parked, hidden and anchored, a few studs under the stage floor below the walking sprite (Pixel BAS
+-- moves the character into its map the same way); it goes back where it was when the stage closes.
+local function parkCharacter(at)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	if stage and not stage.park then
+		stage.park = { cf = hrp.CFrame, anchored = hrp.Anchored, char = char }
+		for _, d in ipairs(char:GetDescendants()) do if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = 1 end end
+	end
+	hrp.Anchored = true
+	hrp.CFrame = CFrame.new(at)
+end
+local function unpark()
+	local k = stage and stage.park
+	if not k or not k.char.Parent then return end
+	local hrp = k.char:FindFirstChild("HumanoidRootPart")
+	for _, d in ipairs(k.char:GetDescendants()) do if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = 0 end end
+	if hrp then hrp.CFrame = k.cf; hrp.Anchored = k.anchored end
+end
 local function open()
 	if stage then return true end
 	local imgOk = imagesOk()
@@ -692,7 +713,19 @@ local function open()
 		anchor.Position = feet
 		shakeT = math.max(0, shakeT - dt)
 		local s = shakeT > 0 and Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * shakeA * 0.4 or Vector3.zero
-		cam.CFrame = CFrame.lookAt(feet + Vector3.new(0, 96.5, 73) + s, feet + Vector3.new(0, 4, 0) + s)
+		if cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraType = Enum.CameraType.Scriptable end
+		-- the camera frames the figure and the test target together (the middle between them), so both stay in view
+		local look = feet
+		local t1 = api.state:FindFirstChild("Targets") and api.state.Targets:FindFirstChild("T1")
+		if t1 and t1:GetAttribute("Alive") ~= false then
+			local tp = O + Vector3.new(t1:GetAttribute("X") or 0, 0, t1:GetAttribute("Z") or 0)
+			if (tp - feet).Magnitude < 45 then look = feet:Lerp(tp, 0.5) end
+		end
+		stage.camLook = stage.camLook and stage.camLook:Lerp(look, math.min(1, dt * 6)) or look
+		local fc = stage.camLook
+		cam.CFrame = CFrame.lookAt(fc + Vector3.new(0, 96.5, 73) + s, fc + Vector3.new(0, 4, 0) + s)
+		if not stage.park or stage.park.char ~= player.Character then stage.park = nil end
+		parkCharacter(feet - Vector3.new(0, 8, 0))
 		-- recording (live only): one frame per server step while something runs, and a second after
 		local live = api.state
 		if not replay.on and recording.on then
@@ -798,6 +831,7 @@ local function close()
 	if not stage then return end
 	for _, c in ipairs(stage.conns) do c:Disconnect() end
 	if stage.cleanup then pcall(stage.cleanup) end
+	unpark()
 	stage.folder:Destroy()
 	if stage.gui then stage.gui:Destroy() end
 	local viewer = player.PlayerGui:FindFirstChild("JutsuViewer")
