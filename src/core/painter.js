@@ -12,6 +12,16 @@ const OUT = { c: 0, a: 1, l: 0, k: 0 };
 const sprites = new WeakMap();
 const call = (v, ...args) => (typeof v === "function" ? v(...args) : v);
 
+// ---- the scene seen from another side (2026-11-29, the four-direction viewer). An effect is drawn as a side scene:
+// local x is the distance forward of the caster's feet, local y the height. setView({ c, s }) lays the forward axis on
+// the floor as the game's camera sees it: a point goes to (x * c, y + x * s), so height stays upright (smoke still
+// rises, splinters still fall) while the path runs off along the floor (s > 0 toward the camera, s < 0 away, c < 0 to
+// the left). Lines, beams and polygons follow point by point; round things (discs, glows, rings, rects, sprites, text,
+// custom shaders) keep their shape and only move with their centre, so a ball of fire stays a ball from any side.
+let VIEW = null;
+export function setView(v) { VIEW = v && (v.c !== 1 || v.s !== 0) ? v : null; }
+export function getView() { return VIEW; }
+
 export class Painter {
   constructor(frame) {
     this.frame = frame;
@@ -34,10 +44,23 @@ export class Painter {
   }
 
   // ---- transforms: local (effect) space <-> screen (frame) space
-  toX(x, y) { return this.tx + x * this.fx * this.cs - y * this.sn; }
-  toY(x, y) { return this.ty + x * this.fx * this.sn + y * this.cs; }
-  fromX(sx, sy) { const dx = sx - this.tx, dy = sy - this.ty; return (dx * this.cs + dy * this.sn) * this.fx; }
-  fromY(sx, sy) { const dx = sx - this.tx, dy = sy - this.ty; return -dx * this.sn + dy * this.cs; }
+  toX(x, y) { if (VIEW && !this._rigid) { y += x * VIEW.s; x *= VIEW.c; } return this.tx + x * this.fx * this.cs - y * this.sn; }
+  toY(x, y) { if (VIEW && !this._rigid) { y += x * VIEW.s; x *= VIEW.c; } return this.ty + x * this.fx * this.sn + y * this.cs; }
+  fromX(sx, sy) { const dx = sx - this.tx, dy = sy - this.ty, x = (dx * this.cs + dy * this.sn) * this.fx; return VIEW && !this._rigid ? x / VIEW.c : x; }
+  fromY(sx, sy) {
+    const dx = sx - this.tx, dy = sy - this.ty, y = -dx * this.sn + dy * this.cs;
+    if (!VIEW || this._rigid) return y;
+    return y - (((dx * this.cs + dy * this.sn) * this.fx) / VIEW.c) * VIEW.s;
+  }
+  // a round shape under a view: moved as a whole to where its centre (ax, ay) goes, drawn upright and unsheared
+  _asRigid(ax, ay, draw) {
+    if (!VIEW || this._rigid) return draw();
+    const dx = ax * VIEW.c - ax, dy = ax * VIEW.s, tx = this.tx, ty = this.ty;
+    this.tx += dx * this.fx * this.cs - dy * this.sn;
+    this.ty += dx * this.fx * this.sn + dy * this.cs;
+    this._rigid = true;
+    try { return draw(); } finally { this.tx = tx; this.ty = ty; this._rigid = false; }
+  }
   // the screen pixel of the local pixel cell holding (x, y): mirrors and rotations land on whole cells
   cellX(x, y) { return Math.floor(this.toX(Math.floor(x) + 0.5, Math.floor(y) + 0.5)); }
   cellY(x, y) { return Math.floor(this.toY(Math.floor(x) + 0.5, Math.floor(y) + 0.5)); }
@@ -350,4 +373,26 @@ export class Painter {
         if (!at(mx, my) && (at(mx - 1, my) || at(mx + 1, my) || at(mx, my - 1) || at(mx, my + 1)))
           this.dot(x + mx, y + my, call(c, mx, my), call(a, mx, my));
   }
+}
+
+// round shapes keep their form under a view (see setView): they move by their centre
+const RIGID = { circle: (a) => [a[0], a[1]], ellipse: (a) => [a[0], a[1]], ring: (a) => [a[0], a[1]], arc: (a) => [a[0], a[1]], disc: (a) => [a[0], a[1]],
+  glow: (a) => [a[0], a[1]], glowRing: (a) => [a[0], a[1]], rect: (a) => [a[0] + (a[2] || 0) / 2, a[1] + (a[3] || 0) / 2],
+  shade: (a) => [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2], sprite: (a) => [a[2], a[3]], text: (a) => [a[1], a[2]],
+  mask: (a) => [a[1] + (a[0]?.w || 0) / 2, a[2] + (a[0]?.h || 0) / 2], outline: (a) => [a[1] + (a[0]?.w || 0) / 2, a[2] + (a[0]?.h || 0) / 2] };
+function elongated(name, a) {
+  const w = name === "shade" ? Math.abs(a[2] - a[0]) : name === "rect" ? Math.abs(a[2] || 0) : 2 * Math.abs(a[2] || 0);
+  const h = name === "shade" ? Math.abs(a[3] - a[1]) : name === "rect" ? Math.abs(a[3] || 0) : 2 * Math.abs(a[3] || 0);
+  return w > 40 && w > h * 2.2;
+}
+for (const [name, anchor] of Object.entries(RIGID)) {
+  const orig = Painter.prototype[name];
+  if (!orig) continue;
+  Painter.prototype[name] = function (...args) {
+    if (!VIEW || this._rigid) return orig.apply(this, args);
+    // a long band drawn as a region (a stream of flame, a beam) follows the path like a line does
+    if ((name === "shade" || name === "rect" || name === "ellipse") && elongated(name, args)) return orig.apply(this, args);
+    const [ax, ay] = anchor(args);
+    return this._asRigid(ax, ay, () => orig.apply(this, args));
+  };
 }

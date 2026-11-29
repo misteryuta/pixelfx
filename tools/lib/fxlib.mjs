@@ -4,7 +4,7 @@ import { readdirSync, existsSync, statSync, writeFileSync, mkdirSync } from "nod
 import { join, dirname, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
-import { createFrame, clearFrame, createFx, createAct, actBounds, actTiming, composite, painterFor, drawActor, stockActor, backdrop, actorAlphaOf } from "../../src/core/index.js";
+import { viewOf, createFrame, clearFrame, createFx, createAct, actBounds, actTiming, composite, painterFor, drawActor, stockActor, backdrop, actorAlphaOf } from "../../src/core/index.js";
 import { rasterText, textWidth } from "../../src/core/font.js";
 import { encodePNG } from "./png.mjs";
 
@@ -87,10 +87,19 @@ export function renderFrames(fx, opts = {}) {
  * Returns { w, h, fps, n, frames: [{ t (effect time, negative before it starts), frozen, color }] }.
  */
 export function renderAct(fx, opts = {}) {
-  const { meta } = fx, fps = opts.fps ?? 60, b = actBounds(fx.mod), pad = opts.pad ?? 6;
+  const { meta } = fx, fps = opts.fps ?? 60, pad = opts.pad ?? 6;
+  // another direction (createAct's view): the side scene's box laid on the floor
+  let b = actBounds(fx.mod);
+  const V = opts.view ? viewOf(opts.view) : null;
+  if (V) {
+    const pts = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([x, y]) => [x * V.c, y + x * V.s]);
+    // round things (rings, blasts, glows) keep their width under the view: room for them beside the path
+    const M = Math.round(Math.abs(V.s) > 0 ? Math.min(90, (b.x1 - b.x0) * 0.3) : 0);
+    b = { x0: Math.floor(Math.min(-24, ...pts.map((p) => p[0])) - M), x1: Math.ceil(Math.max(24, ...pts.map((p) => p[0])) + M), y0: Math.floor(Math.min(b.y0, ...pts.map((p) => p[1]))), y1: Math.ceil(Math.max(4, ...pts.map((p) => p[1])) + M * 0.3) };
+  }
   const w = b.x1 - b.x0 + pad * 2, h = b.y1 - b.y0 + pad * 2, X = pad - b.x0, Y = pad - b.y0;
   const frame = createFrame(w, h), bgKind = opts.bg ?? meta.bg, bg = bgKind === "none" ? null : backdrop(bgKind, w, h, Y);
-  const act = createAct(fx.mod, { x: X, y: Y, ...(opts.seed !== undefined ? { seed: opts.seed } : {}), ...(opts.options ?? {}) });
+  const act = createAct(fx.mod, { x: X, y: Y, view: opts.view, ...(opts.seed !== undefined ? { seed: opts.seed } : {}), ...(opts.options ?? {}) });
   const frames = [], max = Math.round((opts.seconds ?? (meta.loop ? meta.duration * 2 - act.t : 8)) * fps);
   const show = () => {
     clearFrame(frame);

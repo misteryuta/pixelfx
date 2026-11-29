@@ -36,6 +36,31 @@ end
 table.sort(els, function(a, b) return a.order < b.order end)
 for _, j in ipairs(els) do table.insert(LIST, j) end
 
+-- the four directions (2026-11-29): the uploaded clip is the right-hand view; the same act seen from the left, from
+-- behind (up) and from the front (down) is baked by roster/dirs/sheets.mjs: every frame cut to what is drawn and
+-- packed into uploaded sheets. RS.JutsuViewerDirs holds one ModuleScript per entry key:
+--   { fps, frames, step, sheets = { id... }, views = { left|up|down = { fw, fh, feet, fr = { {sheet, sx, sy, w, h, ox, oy} | 0 } } } }
+-- A 20 fps clip's views run at 10 fps (step 2): clip frame n shows view frame ceil(n / step), the same moment.
+local dirsMod = RS:FindFirstChild("JutsuViewerDirs")
+local DIRS = setmetatable({}, { __index = function(t, key)
+	local m = dirsMod and dirsMod:FindFirstChild(key)
+	if not m then return nil end
+	local ok, d = pcall(require, m)
+	if not ok then warn("JutsuViewerDirs " .. key .. ": " .. tostring(d)); return nil end
+	rawset(t, key, d)
+	return d
+end })
+-- the sheets of an entry's views, loaded once in the background (so switching the direction shows at once)
+local dirLoaded = {}
+local function preloadDirs(key)
+	local d = DIRS[key]
+	if not d or dirLoaded[key] then return end
+	dirLoaded[key] = true
+	local list = {}
+	for _, id in ipairs(d.sheets) do local l = Instance.new("ImageLabel"); l.Image = id; table.insert(list, l) end
+	task.spawn(function() ContentProvider:PreloadAsync(list) end)
+end
+
 -- Sound: every tagged beat of a jutsu (taijutsu blows, clashes, big blasts) plays on its impact frame, the frame the
 -- hit-stop freezes on, so picture and sound land together. After Nintendo's way with simple actions (Sakurai on hit-stop
 -- and hit feedback, Miyamoto/Kondo on "sound effects you can feel"): the sound is synced to the contact frame exactly;
@@ -178,6 +203,13 @@ local nextBtn = button(row, "WEITER  >", { Size = UDim2.fromOffset(120, 38) })
 local speedBtn = button(row, "TEMPO 1x", { Size = UDim2.fromOffset(110, 38) })
 local autoBtn = button(row, "AUTO: AUS", { Size = UDim2.fromOffset(110, 38) })
 local soundBtn = button(row, "TON: AN", { Size = UDim2.fromOffset(100, 38), BackgroundColor3 = Color3.fromHex("#2a3a4a") })
+-- the direction: up, left, down, right (right = the clip as uploaded)
+local ARROWF = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+local dirBtns = {}
+-- (the row sorts its buttons by name: these come after the others, in the order up, left, down, right)
+for k, d in ipairs({ { "up", "↑" }, { "left", "←" }, { "down", "↓" }, { "right", "→" } }) do
+	dirBtns[d[1]] = button(row, d[2], { Size = UDim2.fromOffset(40, 38), FontFace = ARROWF, TextSize = 22, Name = "ZDir" .. k .. "_" .. d[1] })
+end
 local descL = label(bar, { Text = "", TextSize = 14, TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 80) })
 label(bar, { Text = "Pfeile: Jutsu wechseln   Leertaste: Pause   , / . : Einzelbild   Hoch/Runter: Tempo   A: Auto   M: Ton   V: Viewer an/aus", TextSize = 12, TextColor3 = Color3.fromHex("#5a5e80"), Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, -10) })
 
@@ -210,6 +242,24 @@ local battle = nil
 -- a clip can play mirrored (the rival casting from the right in a roster fight)
 local flipX, flipNext = false, false
 local startCb = nil -- called once the chosen clip is loaded and on frame 1 (the roster fight starts its server clock there)
+-- the chosen direction and, when it is not "right", the baked view drawn into one EditableImage
+local dir = "right"
+local dirImg = new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ResampleMode = Enum.ResamplerMode.Pixelated, ZIndex = 3, Visible = false }, holder)
+local dirView = nil
+local refreshDirs, setDir -- below
+-- the view in use for the current entry (nil = the uploaded right-hand clip)
+local function viewNow()
+	local j = LIST[cur]
+	if dir == "right" or not j or battle and battle.isOpen() then return nil end
+	local d = DIRS[j.key]
+	return d and d.views and d.views[dir] or nil
+end
+-- the size and feet of what is shown: the view's own, or the clip's
+local function dims()
+	local v, j = viewNow(), LIST[cur]
+	if v then return v.fw, v.fh, v.feet end
+	return j.fw, j.fh, j.feet
+end
 
 -- the cinema bars, shown for anything with a camera of its own (the fights and the clashes)
 local barTop = new("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0.09, 0), ZIndex = 6, Visible = false }, stage)
@@ -221,8 +271,10 @@ local function applyCam(n)
 	local j = LIST[cur]
 	if not j or not base then return end
 	local c = j.cam and j.cam[n]
-	-- in a fight there is no film camera: no cuts, no zoom, no roll (the old clips play flat)
-	if battle and battle.isOpen() then c = nil end
+	-- in a fight there is no film camera: no cuts, no zoom, no roll (the old clips play flat); the other directions
+	-- play flat too (the film camera belongs to the right-hand clip)
+	if battle and battle.isOpen() or viewNow() then c = nil end
+	local _, _, feet = dims()
 	if c and flipX then c = { c[1], j.fw - c[2], c[3], -c[4] } end
 	local z, x, y, r = 1, base.x, base.y, 0
 	if c then
@@ -235,12 +287,16 @@ local function applyCam(n)
 	holder.Size = UDim2.fromOffset(base.w * z, base.h * z)
 	holder.Position = UDim2.fromOffset(math.floor(x), math.floor(y))
 	holder.Rotation = r
-	local gy = math.floor(y + j.feet[2] * base.s * z)
+	local gy = math.floor(y + feet[2] * base.s * z)
 	ground.Position = UDim2.fromOffset(0, gy)
 	ground.Rotation = r
 	floor.Position = UDim2.fromOffset(0, gy + 2)
 	floor.Size = UDim2.new(1, 0, 0, math.max(0, base.H - gy))
-	local film = j.cam ~= nil and not (battle and battle.isOpen())
+	-- seen from behind or the front the floor is the whole field: no side-view ground line through it
+	local flatView = (dir == "up" or dir == "down") and viewNow() ~= nil
+	ground.Visible = not flatView
+	floor.Visible = not flatView
+	local film = j.cam ~= nil and not (battle and battle.isOpen()) and not viewNow()
 	barTop.Visible = film
 	barBot.Visible = film
 end
@@ -249,11 +305,28 @@ local function layout()
 	if not j then return end
 	local W, H = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	-- as big as fits, whole-pixel scale where possible; the frame sits a little low so the floor reads as floor
-	local s = math.min((W - 40) / j.fw, (H - 24) / j.fh)
+	local fw, fh, feet = dims()
+	local s = math.min((W - 40) / fw, (H - 24) / fh)
 	if s >= 2 then s = math.floor(s) elseif s >= 1 then s = math.floor(s * 2) / 2 end
-	local w, h = j.fw * s, j.fh * s
+	local w, h = fw * s, fh * s
 	local top = math.floor((H - h) * 0.62)
-	base = { s = s, w = w, h = h, x = math.floor((W - w) / 2), y = top, W = W, H = H }
+	-- another direction: the caster's feet stay where they stand in the right-hand clip's layout, so the figure does
+	-- not jump when the view changes (the frame is placed around them)
+	local x = math.floor((W - w) / 2)
+	if viewNow() then
+		-- the same pixel size as the right-hand clip (the views compare frame for frame), the feet where they stand
+		-- there; a view taller than the stage keeps its whole picture in sight as far as it can
+		local jw, jh = j.fw, j.fh
+		local s0 = math.min((W - 40) / jw, (H - 24) / jh)
+		if s0 >= 2 then s0 = math.floor(s0) elseif s0 >= 1 then s0 = math.floor(s0 * 2) / 2 end
+		s = s0
+		w, h = fw * s, fh * s
+		local fx0 = math.floor((W - jw * s0) / 2) + j.feet[1] * s0
+		x = math.floor(fx0 - feet[1] * s)
+		if w <= W - 16 then x = math.clamp(x, 8, W - w - 8) end
+		if h <= H - 16 then top = math.floor((H - h) / 2) else top = math.floor(math.clamp(math.floor((H - jh * s0) * 0.62) + j.feet[2] * s0 - feet[2] * s, H - h - 8, 8)) end
+	end
+	base = { s = s, w = w, h = h, x = x, y = top, W = W, H = H }
 	applyCam(math.max(1, frameNow))
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -261,7 +334,32 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 local function show(n)
 	local f = frames[n]
 	if not f then return end
+	local v = viewNow()
+	if v then
+		-- the view's frame for this moment: its drawn box from its sheet, placed where it lies in the view's frame
+		local d = DIRS[LIST[cur].key]
+		local k = math.floor((n - 1) / (d.step or 1)) + 1
+		local e = v.fr[math.min(k, #v.fr)]
+		if e and e ~= 0 then
+			dirImg.Image = d.sheets[e[1] + 1]
+			dirImg.ImageRectOffset = Vector2.new(e[2], e[3])
+			dirImg.ImageRectSize = Vector2.new(e[4], e[5])
+			dirImg.Position = UDim2.fromScale(e[6] / v.fw, e[7] / v.fh)
+			dirImg.Size = UDim2.fromScale(e[4] / v.fw, e[5] / v.fh)
+			dirImg.Visible = true
+		else
+			dirImg.Visible = false
+		end
+		-- the sheets would show through faintly where they do not lie under the picture: hidden while a view shows
+		for _, l in ipairs(layers) do l.Visible = false end
+		applyCam(n)
+		fill.Size = UDim2.fromScale((n - 1) / math.max(1, total - 1), 1)
+		frameL.Text = string.format("%d / %d", n, total)
+		return
+	end
+	dirImg.Visible = false
 	for k, l in ipairs(layers) do
+		if not l.Visible then l.Visible = true end
 		local want = (k == f[1]) and 0 or GHOST
 		if l.ImageTransparency ~= want then l.ImageTransparency = want end
 	end
@@ -318,6 +416,10 @@ local function choose(i)
 	end
 	total = #frames
 	clock, frameNow, holdT, ready = 0, 1, 0, false
+	dirView = nil
+	dirImg.Visible = false
+	preloadDirs(j.key)
+	refreshDirs()
 	layout()
 	loadL.Visible = true
 	holder.Visible = false
@@ -358,6 +460,26 @@ end
 local function setOpen(o)
 	root.Visible = o
 	openBtn.Visible = not o
+end
+-- the direction buttons: the active one lit, the ones this jutsu has no view for dimmed
+refreshDirs = function()
+	local j = LIST[cur]
+	local d = j and DIRS[j.key]
+	for name, b in pairs(dirBtns) do
+		local has = name == "right" or (d and d.views and d.views[name] ~= nil)
+		b.BackgroundColor3 = (name == dir) and Color3.fromHex("#c8743a") or C.panel2
+		b.TextColor3 = (name == dir) and Color3.fromHex("#1a0e06") or C.text
+		b.TextTransparency = has and 0 or 0.65
+	end
+end
+-- a new direction: while it plays the move starts again in that direction; paused, the same frame stays
+setDir = function(d)
+	dir = d
+	dirView = nil
+	refreshDirs()
+	layout()
+	if not ready then return end
+	if paused then show(frameNow) else clock, frameNow, holdT = 0, 1, 0; show(1) end
 end
 
 RunService.RenderStepped:Connect(function(dt)
@@ -438,6 +560,7 @@ local function setSound(on)
 	soundBtn.BackgroundColor3 = on and Color3.fromHex("#2a3a4a") or C.panel2
 end
 soundBtn.MouseButton1Click:Connect(function() setSound(not soundOn) end)
+for name, b in pairs(dirBtns) do b.MouseButton1Click:Connect(function() if fightOn() then return end setDir(name) end) end
 closeBtn.MouseButton1Click:Connect(function() setOpen(false) end)
 openBtn.MouseButton1Click:Connect(function() setOpen(true) end)
 
@@ -555,5 +678,8 @@ hook.OnInvoke = function(cmd, a, b, c)
 	elseif cmd == "pause" then setPaused(a == true); return paused
 	elseif cmd == "speed" then setSpeed(a); return SPEEDS[speedI]
 	elseif cmd == "step" then step(a); return frameNow
+	elseif cmd == "dir" then setDir(a); return { dir = dir, view = viewNow() ~= nil, frame = frameNow, total = total }
+	elseif cmd == "pick" then for i, j in ipairs(LIST) do if j.key == a then choose(i); setPaused(false); return i end end; return nil
+	elseif cmd == "frame" then setPaused(true); frameNow = math.clamp(a, 1, total); clock = (frameNow - 1) / LIST[cur].fps; holdT = 0; show(frameNow); return frameNow
 	end
 end

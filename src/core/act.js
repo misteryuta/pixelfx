@@ -3,6 +3,7 @@
 // can read the same timing. The freeze, the shake, the springy target and poses held on 12 fps steps are how Hollow Crown
 // plays its skills (https://github.com/rehan-remade/hollow-crown), MIT License, Copyright (c) 2026 rehan-remade.
 
+import { setView } from "./painter.js";
 import { Rng, clamp } from "./math.js";
 import { hex, mix } from "./color.js";
 import { createFrame, clearFrame, createFx, painterFor } from "./fx.js";
@@ -224,6 +225,19 @@ export class Target {
   }
 }
 
+// ---- the four directions (2026-11-29). "right" is the side scene as the effect draws it. "left" mirrors the path
+// and turns the figure round (his own left side toward the viewer, so a weapon stays in its hand). "down" and "up"
+// lay the forward axis on the floor as the game's camera (50 deg down) sees it, turned 65 deg toward the camera or
+// away from it: the figure in a front or back three-quarter view, the path running down or up the screen, heights
+// upright (see setView in painter.js). The target stands on the same floor distance on that side.
+const PITCH_SIN = Math.sin((50 * Math.PI) / 180), TURN = (65 * Math.PI) / 180;
+export function viewOf(name) {
+  if (name === "left") return { name, c: -1, s: 0, face: -1 };
+  if (name === "down") return { name, c: Math.cos(TURN), s: Math.sin(TURN) * PITCH_SIN, yaw: TURN };
+  if (name === "up") return { name, c: Math.cos(TURN), s: -Math.sin(TURN) * PITCH_SIN, yaw: -TURN };
+  return null;
+}
+
 // ---- the act itself
 const GHOST_LIFE = 0.16;
 const REST_MASK = new Uint8Array(24 * 38), REST_PX = new Uint32Array(24 * 38);
@@ -273,6 +287,9 @@ export function createAct(mod, o = {}) {
   setOutfit(OUTFITS[o.outfit ?? meta.options?.outfit] ?? null);
   const fx = createFx(mod, o), track = a.poses ?? [[0, { ...STAND }]], span = actSpan(mod);
   const X = o.x ?? 0, Y = o.y ?? 0;
+  const VW = viewOf(o.view);
+  // the figure turned for the view (a front, back or mirrored side pose)
+  const turned = (q) => (VW ? { ...q, yaw: (q.yaw ?? 0) + (VW.yaw ?? 0), ...(VW.face ? { face: VW.face } : {}) } : q);
   const targets = (a.targets ?? (a.target ? [a.target] : [])).map((g, i) => new Target(g.x ?? 66, seed + 4 + i));
   const hits = (a.hits ?? []).map((h) => ({ ...h })).sort((p, q) => p.t - q.t), dust = (a.dust ?? []).slice();
   const R = new Rng(seed + 9), specks = [];
@@ -367,13 +384,16 @@ export function createAct(mod, o = {}) {
     draw(frame, { body = true, target: showTarget = true } = {}) {
       const W = frame.w, H = frame.h, q = last ?? poseNow(), active = t >= 0;
       const tgt = showTarget ? targets : [];
+      const fxd = (fr, layer) => { setView(VW); try { fx.draw(fr, layer); } finally { setView(null); } };
       // an effect can move, spin, shrink, tint or hide its (first) target: targetState(t) (see Target.draw)
       const tst = active && typeof mod.targetState === "function" ? mod.targetState(meta.loop ? (t < 0 ? 0 : t % D) : clamp(t, 0, D), fx.options) : null;
-      const drawTargets = () => tgt.forEach((g, i) => g.draw(frame.color, W, H, FX, FY, flip, i === 0 ? tst : null));
-      const drawStraw = () => tgt.forEach((g) => g.drawStraw(frame.color, W, H, FX, FY, flip));
+      const tOff = (g) => (!VW ? [0, 0] : VW.c < 0 && !VW.s ? [0, 0] : [Math.round(g.x * VW.c - g.x), Math.round(g.x * VW.s)]);
+      const tFlip = VW && VW.c < 0 ? !flip : flip;
+      const drawTargets = () => tgt.forEach((g, i) => { const [dx, dy] = tOff(g); g.draw(frame.color, W, H, FX + dx, FY + dy, tFlip, i === 0 ? tst : null); });
+      const drawStraw = () => tgt.forEach((g) => { const [dx, dy] = tOff(g); g.drawStraw(frame.color, W, H, FX + dx, FY + dy, tFlip); });
       const drawDust = () => {
         for (const k of specks) {
-          const c = k.c || DUST[Math.min(3, Math.floor((k.age / k.life) * 4))], lx = Math.round(k.x), py = FY + Math.round(k.y);
+          const c = k.c || DUST[Math.min(3, Math.floor((k.age / k.life) * 4))], lx = Math.round(VW ? k.x * VW.c : k.x), py = FY + Math.round(VW ? k.y + k.x * VW.s : k.y);
           for (let i = 0; i < (k.big ? 2 : 1); i++) {
             const px = flip ? FX - lx - i - 1 : FX + lx + i;
             if (px >= 0 && py >= 0 && px < W && py < H) frame.color[py * W + px] = c;
@@ -382,14 +402,14 @@ export function createAct(mod, o = {}) {
       };
       const FX = X - (frame.ox | 0), FY = Y - (frame.oy | 0);
       if (!body) {
-        if (active) fx.draw(frame, "back");
+        if (active) fxd(frame, "back");
         drawTargets();
-        if (active) fx.draw(frame, "front");
+        if (active) fxd(frame, "front");
         drawStraw();
         return;
       }
-      const rx = Math.round(q.x ?? 0), ry = Math.round(q.y ?? 0), BX = FX + (flip ? -rx : rx), BY = FY + ry;
-      const r = posed(q), mirror = flip;
+      const rx = Math.round(q.x ?? 0), ry = Math.round(q.y ?? 0), BX = FX + (VW ? Math.round((q.x ?? 0) * VW.c) : flip ? -rx : rx), BY = FY + ry + (VW ? Math.round((q.x ?? 0) * VW.s) : 0);
+      const r = posed(turned(q)), mirror = flip;
       const paint = (i, color) => {
         const px = mirror ? BX - r.xs[i] - 1 : BX + r.xs[i], py = BY + r.ys[i];
         if (px < 0 || py < 0 || px >= W || py >= H) return;
@@ -400,7 +420,7 @@ export function createAct(mod, o = {}) {
       const drawGhosts = () => {
         for (const g of ghosts) {
           // after-images are light, not paint: they brighten what's behind them and leave nothing muddy
-          const gr = posed(g.q), gx = FX + (flip ? -Math.round(g.q.x ?? 0) : Math.round(g.q.x ?? 0)), gy = FY + Math.round(g.q.y ?? 0), k = 0.5 * (1 - g.age / GHOST_LIFE);
+          const gr = posed(turned(g.q)), gx = FX + (VW ? Math.round((g.q.x ?? 0) * VW.c) : flip ? -Math.round(g.q.x ?? 0) : Math.round(g.q.x ?? 0)), gy = FY + Math.round(g.q.y ?? 0) + (VW ? Math.round((g.q.x ?? 0) * VW.s) : 0), k = 0.5 * (1 - g.age / GHOST_LIFE);
           const gm = flip, r0 = (gc & 255) * k, g0 = ((gc >>> 8) & 255) * k, b0 = ((gc >>> 16) & 255) * k;
           for (let i = 0; i < gr.n; i++) {
             const px = gm ? gx - gr.xs[i] - 1 : gx + gr.xs[i], py = gy + gr.ys[i];
@@ -411,7 +431,7 @@ export function createAct(mod, o = {}) {
         }
       };
       const shadow = () => {
-        const sy = FY, cx = FX + (flip ? -rx : rx), hw = 10 + (Math.abs(q.ffx - q.fbx) >> 1) - Math.min(8, Math.abs(ry) >> 1);
+        const sy = BY - ry, cx = BX, hw = 10 + (Math.abs(q.ffx - q.fbx) >> 1) - Math.min(8, Math.abs(ry) >> 1);
         if (sy < 0 || sy >= H) return;
         for (let dy = 0; dy < 2; dy++)
           for (let x = -hw + dy * 2; x <= hw - dy * 2; x++) {
@@ -422,8 +442,9 @@ export function createAct(mod, o = {}) {
       };
       if (!a.onBody) {
         // the effect doesn't care about the body: back, body, front
-        if (active) fx.draw(frame, "back");
-        drawTargets();
+        if (active) fxd(frame, "back");
+        if (!VW || VW.name !== "down") drawTargets();
+        if (VW && VW.name === "up" && active) fxd(frame, "front");
         // an effect can take him away (a teleport, a body dissolving into crows): actorAlpha() 0 hides him, in between dithers him
         const seen = active ? actorAlphaOf(mod, meta.loop ? (t < 0 ? 0 : t % D) : clamp(t, 0, D), fx.options) : 1;
         if (seen > 0) shadow();
@@ -431,7 +452,8 @@ export function createAct(mod, o = {}) {
         if (seen >= 1) for (let i = 0; i < r.n; i++) paint(i, r.color[i]);
         else if (seen > 0)
           for (let i = 0; i < r.n; i++) if (((r.xs[i] * 7 + r.ys[i] * 13) & 15) / 16 < seen) paint(i, r.color[i]);
-        if (active) fx.draw(frame, "front");
+        if (VW && VW.name === "down") drawTargets();
+        if (active && !(VW && VW.name === "up")) fxd(frame, "front");
         drawStraw();
         drawDust();
         return;
@@ -440,12 +462,12 @@ export function createAct(mod, o = {}) {
       const { a: A, b: B } = scratchFor(frame);
       clearFrame(A);
       clearFrame(B);
-      if (active) fx.draw(A, "back");
+      if (active) fxd(A, "back");
       B.color.set(A.color);
       B.light.set(A.light);
       const tt = meta.loop ? (t < 0 ? 0 : t % D) : clamp(t, 0, D), alpha = active ? actorAlphaOf(mod, tt, fx.options) : 1;
       drawActor(painterFor(B).place(FX, FY, flip), fx.options.actor ?? stockActor(2), alpha);
-      if (active) fx.draw(B, "front");
+      if (active) fxd(B, "front");
       const follow = a.follow ?? 1, lean = (q.lean ?? 0) * follow, cr = (q.crouch ?? 0) * follow;
       // what's up on the body goes with it; what's on the floor stays on the floor
       const shiftOf = (ly) => {
